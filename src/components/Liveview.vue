@@ -1,6 +1,6 @@
 <template>
     <div class="Liveview">
-        <canvas ref="canvas" role="img" aria-label="Live preview of the PixelIt display" canvas :width="canvasSize.width" :height="canvasSize.height"></canvas>
+        <canvas ref="canvas" role="img" :aria-label="label" canvas :width="canvasSize.width" :height="canvasSize.height" v-on="$listeners"></canvas>
     </div>
 </template>
 
@@ -8,6 +8,10 @@
 export default {
     name: 'Liveview',
     props: {
+        label: {
+            type: String,
+            default: 'Live preview of the PixelIt display',
+        },
         data: {
             type: Array,
             required: true,
@@ -23,7 +27,10 @@ export default {
         this.drawCanvas(); // Call the drawing method
     },
     watch: {
-        data: 'drawCanvas', // Watch the data prop and call drawCanvas when it changes
+        data: 'drawCanvas',
+        canvasSettings() {
+            this.$nextTick(this.drawCanvas);
+        },
     },
     computed: {
         canvasSettings() {
@@ -67,7 +74,7 @@ export default {
                 for (let col = 0; col < cols; col++) {
                     const index = row * cols + col;
 
-                    const color = this.data.length === 0 ? '#000' : '#' + this.data[index];
+                    const color = '#' + (this.data[index] || '000000');
                     const x = col * (rectWidth + padding);
                     const y = row * (rectHeight + padding);
                     this.ctx.fillStyle = color;

@@ -61,6 +61,12 @@ extension before this WebUI. With older API deployments or unknown hardware,
 the page shows release notes instead of guessing a firmware URL or querying the
 GitHub API directly. Full-upgrade images are excluded from OTA download selection.
 
+On reconnect, the device WebUI compares the build ID of the open tab with the
+ID in the index served by the device. When they differ, a Reload button appears
+below the app bar. Deploy the production assets and embed their generated index
+in the firmware together. Tabs opened with an older WebUI need one manual reload
+to pick up this feature.
+
 ## Reporting gallery icons
 
 The flag button in the gallery opens a report dialog. Users select a reason and may add details; details are

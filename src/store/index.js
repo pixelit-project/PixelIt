@@ -1,15 +1,26 @@
 import Vue from 'vue';
 import Vuex from 'vuex';
+import { persistScreenDesigner } from '../utils/screenDesignerDraft';
 
 let pingInterval;
 
 Vue.use(Vuex);
 
 export default new Vuex.Store({
+    plugins: typeof window === 'undefined' ? [] : [persistScreenDesigner],
     state: {
         socket: {
             isConnected: false,
             reconnectError: false,
+        },
+        screenDesigner: {
+            screen: {
+                text: { textString: 'PixelIt', hexColor: '#FFFFFF', scrollText: 'auto', position: { x: 0, y: 1 } },
+            },
+            duration: 5000,
+            format: 'screen',
+            envelope: null,
+            storageError: false,
         },
         testarea: {
             brightness: 0,
@@ -122,6 +133,11 @@ export default new Vuex.Store({
                 title: 'Pixel Creator',
                 icon: 'mdi-pencil-box-outline',
                 page: '/creator',
+            },
+            {
+                title: 'JSON Designer',
+                icon: 'mdi-code-json',
+                page: '/jsondesigner',
             },
             {
                 title: 'Forum',

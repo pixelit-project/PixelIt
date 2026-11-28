@@ -15,7 +15,9 @@
                 <v-expansion-panel-content>
                     <div class="font-weight-medium mb-2">Release notes</div>
                     <ul class="release-notes mb-4">
-                        <li v-for="(note, index) in item.releaseNoteArray" :key="index">{{ note }}</li>
+                        <template v-for="(note, index) in item.releaseNoteArray">
+                            <li v-if="note.trim()" :key="index">{{ note }}</li>
+                        </template>
                     </ul>
                     <div class="font-weight-medium mb-2">Downloads by hardware</div>
                     <div v-for="download in item.fwdownloads" :key="download.name" class="download-stat">

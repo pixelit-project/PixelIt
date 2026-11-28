@@ -119,7 +119,25 @@
                     <v-alert v-if="animationError" dense text type="error" class="mt-2">{{ animationError }}</v-alert>
                     <div class="creator-footer">
                         <v-switch class="mt-0 pt-0" v-model="livedraw" label="Live draw" :disabled="!sockedIsConnected || !!animationError" hide-details dense></v-switch>
-                        <ButtonSave color="green" text="Save" icon="mdi-content-save" :data="bitmapText" :pixelMode="pixelMode" :condition="!animationError && !frameLimitExceeded"></ButtonSave>
+                        <div class="creator-footer-actions">
+                            <v-menu offset-y>
+                                <template v-slot:activator="{ on, attrs }">
+                                    <v-btn text v-bind="attrs" v-on="on" :disabled="!!animationError">
+                                        JSON Designer<v-icon small right>mdi-menu-down</v-icon>
+                                    </v-btn>
+                                </template>
+                                <v-list dense>
+                                    <v-list-item @click="openInScreenDesigner(false)">
+                                        <v-list-item-title>Open selected frame</v-list-item-title>
+                                    </v-list-item>
+                                    <v-list-item v-if="frames.length > 1" :disabled="frameLimitExceeded" @click="openInScreenDesigner(true)">
+                                        <v-list-item-title>Open animation</v-list-item-title>
+                                    </v-list-item>
+                                </v-list>
+                            </v-menu>
+                            <ButtonSave color="green" text="Save" icon="mdi-content-save" :data="bitmapText" :pixelMode="pixelMode"
+                                :condition="!animationError && !frameLimitExceeded" />
+                        </div>
                     </div>
                 </v-card>
             </v-col>
@@ -391,6 +409,20 @@ export default {
             this.$set(this.frames, this.selectedFrame, Array(this.canvasWidth * 8).fill(0));
             this.serializeFrames();
             this.sendLiveFrame(this.selectedFrame);
+        },
+        openInScreenDesigner(asAnimation) {
+            const draft = this.$store.state.screenDesigner;
+            const key = asAnimation ? 'bitmapAnimation' : 'bitmap';
+            const existing = draft.screen[key] || {};
+            const block = {
+                ...existing,
+                data: asAnimation ? this.frames.map(frame => frame.slice()) : this.frames[this.selectedFrame].slice(),
+                size: { width: this.canvasWidth, height: 8 },
+                position: existing.position || { x: 0, y: 0 },
+            };
+            if (asAnimation) block.animationDelay = this.previewDelay;
+            draft.screen = { ...draft.screen, [key]: block };
+            this.$router.push({ name: 'JsonDesigner' });
         },
         sendLiveFrame(index, force = false) {
             if ((!this.livedraw && !force) || !this.sockedIsConnected || this.animationError || this.frameLimitExceeded) return;
@@ -729,7 +761,20 @@ function hexToRgb(hex) {
 }
 .animation-preview { width: 112px; height: 112px; flex-shrink: 0; border-radius: 4px; }
 .preview-controls { min-width: 0; }
-.creator-footer { padding-top: 16px; border-top: 1px solid rgba(128, 128, 128, .2); }
+.creator-footer {
+    flex-wrap: wrap;
+    padding-top: 16px;
+    border-top: 1px solid rgba(128, 128, 128, .2);
+}
+.creator-footer-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline-start: auto;
+    min-width: 0;
+    max-width: 100%;
+}
 .bitmap-data { font-family: monospace; }
 @media (max-width: 400px) {
     .preview-panel { gap: 12px; padding: 12px; flex-wrap: wrap; }

@@ -22,6 +22,15 @@
         </v-app-bar>
         <!-- Content -->
         <v-main app>
+            <v-alert v-if="webUiUpdated" type="info" class="ma-4" role="status">
+                <div class="d-flex align-center flex-wrap">
+                    <div class="mr-4">
+                        <strong>Web interface updated</strong>
+                        <div>Reload this page to use the new version.</div>
+                    </div>
+                    <v-btn outlined class="my-1" @click="reloadWebUi">Reload</v-btn>
+                </div>
+            </v-alert>
             <router-view />
         </v-main>
         <v-snackbar v-model="feedback.visible" :color="feedback.color" :timeout="feedback.color === 'error' ? 10000 : 5000" bottom>
@@ -40,6 +49,7 @@ export default {
         // Get style cookie
         this.$vuetify.theme.dark = this.$cookies.get('theme_dark') ? this.$cookies.get('theme_dark') === 'true' : true;
 
+        this.webUiWasConnected = this.sockedIsConnected;
         this.trackConnection(this.sockedIsConnected);
         getCurrentGitReleaseData(this);    
         sendTelemetry(this);
@@ -68,6 +78,7 @@ export default {
         feedback,
         connectionFailed: false,
         connectionTimer: null,
+        webUiUpdated: process.env.NODE_ENV === 'development' && process.env.VUE_APP_PREVIEW_WEBUI_RELOAD === 'true',
     }),
     computed: {
         darkModeActive() {
@@ -86,12 +97,37 @@ export default {
             return this.$store.state.displayHostname;
         },
     },
-    beforeDestroy() { clearTimeout(this.connectionTimer); },
+    beforeDestroy() {
+        clearTimeout(this.connectionTimer);
+        if (this.webUiCheck) this.webUiCheck.abort();
+    },
     methods: {
         trackConnection(connected) {
             clearTimeout(this.connectionTimer);
             this.connectionFailed = false;
             if (!connected && !this.isDemoMode) this.connectionTimer = setTimeout(() => { this.connectionFailed = true; }, 15000);
+        },
+        async checkWebUiBuild() {
+            const currentBuild = document.querySelector('meta[name="pixelit-webui-build"]');
+            if (this.isDemoMode || this.$pixelitHost !== window.location.host || !currentBuild || this.webUiUpdated || this.webUiCheck) return;
+            const request = new AbortController();
+            this.webUiCheck = request;
+            const timeout = setTimeout(() => request.abort(), 5000);
+            try {
+                const response = await fetch('/', { cache: 'no-store', redirect: 'error', signal: request.signal });
+                if (!response.ok) return;
+                const html = await response.text();
+                const nextBuild = html.match(/<meta name="pixelit-webui-build" content="([a-f0-9]{64})">/);
+                if (nextBuild && nextBuild[1] !== currentBuild.content) this.webUiUpdated = true;
+            } catch {
+                // A failed check can be retried on the next reconnect.
+            } finally {
+                clearTimeout(timeout);
+                this.webUiCheck = null;
+            }
+        },
+        reloadWebUi() {
+            window.location.reload();
         },
         changeTheme() {
             this.$vuetify.theme.dark = !this.$vuetify.theme.dark;
@@ -99,7 +135,12 @@ export default {
         },
     },
     watch: {
-        sockedIsConnected: 'trackConnection',
+        sockedIsConnected(connected) {
+            this.trackConnection(connected);
+            if (!connected) return;
+            if (this.webUiWasConnected) this.checkWebUiBuild();
+            this.webUiWasConnected = true;
+        },
         '$store.state.configData.includePrereleases': function () { selectCurrentRelease(this); },
         '$store.state.gitVersion': function (newVal) {
             if (this.$store.state.version) {

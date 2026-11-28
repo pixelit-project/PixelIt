@@ -8,6 +8,7 @@ import Statistics from '../views/Statistics.vue'
 import Update from '../views/Update.vue'
 import Gallery from '../views/Gallery.vue'
 import Creator from '../views/Creator.vue'
+import JsonDesigner from '../views/JsonDesigner.vue'
 
 Vue.use(VueRouter)
 
@@ -51,10 +52,25 @@ const routes = [{
     name: 'Creator',
     component: Creator
 },
+{
+    path: '/jsondesigner',
+    name: 'JsonDesigner',
+    component: JsonDesigner
+},
 ]
 
 const router = new VueRouter({
     routes
 })
+
+router.beforeEach((to, from, next) => {
+    if (to.name === 'TestArea' && to.query.tab === 'designer') {
+        const query = { ...to.query };
+        delete query.tab;
+        next({ name: 'JsonDesigner', query, hash: to.hash, replace: true });
+        return;
+    }
+    next();
+});
 
 export default router
