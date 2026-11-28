@@ -183,6 +183,10 @@ void setup()
     }
 
     matrix->begin();
+#ifdef ULANZI
+    // Temporal dithering can visibly sparkle on the TC001.
+    FastLED.setDither(DISABLE_DITHER);
+#endif
     matrix->setTextWrap(false);
     matrix->setBrightness(currentMatrixBrightness);
     matrix->clear();
@@ -558,6 +562,7 @@ void loop()
         CancelScreenTransition();
         forceClock = false;
         scrollTextAktivLoop = false;
+        StopTextColorAnimation();
         animateBMPAktivLoop = false;
 
         const bool transitionPrepared = PrepareClockTransition(clockAutoFallbackAnimation);
@@ -705,6 +710,10 @@ void ServiceDisplayFrames()
     {
         scrollTextPrevMillis = millis();
         ScrollText(false);
+    }
+    else
+    {
+        ServiceTextColorAnimation(millis());
     }
 }
 
