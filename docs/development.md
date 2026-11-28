@@ -98,6 +98,12 @@ ESP32 boards without a battery input also skip the unused GPIO0/ADC2 battery
 poll; real battery inputs, including Ulanzi GPIO34, retain their existing sampling.
 ESP32 power consumption and Ulanzi battery runtime need separate measurement.
 
+The Ulanzi TC001 disables FastLED temporal dithering during matrix setup.
+A device test with a modified 3.1.0 image resolved visible sparkle in text.
+This setting leaves the frame cadence and LED transfer timing intact. At low
+brightness, finer color steps may be lost because each channel uses a fixed
+integer level between updates.
+
 ESP8266 LED output uses `include/PixelItLED.h` with the pinned FastLED 3.7.0
 driver, unchanged NEOPIXEL bit timing and GRB order. It waits 300 µs between
 frames/retries, but aborts on inter-pixel interrupt gaps exceeding approximately

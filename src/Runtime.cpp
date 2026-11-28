@@ -183,6 +183,10 @@ void setup()
     }
 
     matrix->begin();
+#ifdef ULANZI
+    // Temporal dithering can visibly sparkle on the TC001.
+    FastLED.setDither(DISABLE_DITHER);
+#endif
     matrix->setTextWrap(false);
     matrix->setBrightness(currentMatrixBrightness);
     matrix->clear();
