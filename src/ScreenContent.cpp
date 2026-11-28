@@ -18,6 +18,14 @@ void CreateFrames(JsonObject &json, int forceDuration)
         return;
     }
 
+    const size_t bitmapCount = (json.containsKey("bitmap") ? 1 : 0) + json["bitmaps"].as<JsonArray>().size();
+    const bool compositeBitmap = bitmapCount > 1 && !json.containsKey("bitmapAnimation");
+    if (compositeBitmap && !PrepareBitmapStorage())
+    {
+        Log(F("Bitmap"), F("Insufficient snapshot memory"));
+        return;
+    }
+
     bool sendMatrixInfo = false;
 
     String logMessage = F("JSON contains ");
@@ -378,10 +386,7 @@ void CreateFrames(JsonObject &json, int forceDuration)
         if (json.containsKey("withBMPRestore"))
         {
             withBMP = json["withBMPRestore"];
-            if (withBMP && bmpArray)
-            {
-                matrix->drawRGBBitmap(bmpPosX, bmpPosY, bmpArray.get(), bmpWidth, bmpHeight);
-            }
+            DrawCachedBitmap();
         }
 
         // Restore a animateBMPAktivLoop from (stored) message
@@ -389,6 +394,9 @@ void CreateFrames(JsonObject &json, int forceDuration)
         {
             animateBMPAktivLoop = json["animateBMPAktivLoopRestore"];
         }
+
+        if (bitmapCount || json.containsKey("bitmapAnimation"))
+            BeginBitmapSnapshot(compositeBitmap);
 
         // Ist ein Bitmap übergeben worden?
         if (json.containsKey("bitmap"))

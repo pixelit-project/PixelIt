@@ -435,8 +435,7 @@ void DrawScrollingTextFrame(int x, bool fadeIn)
     for (int i = 0; i < xOffset; i++)
         matrix->drawLine(i, 0, i, MATRIX_HEIGHT, matrix->Color(0, 0, 0));
 
-    if (withBMP && bmpArray)
-        matrix->drawRGBBitmap(bmpPosX, bmpPosY, bmpArray.get(), bmpWidth, bmpHeight);
+    DrawCachedBitmap();
 
     if (fadeIn)
         FadeIn();
@@ -551,6 +550,41 @@ void AnimateBMP(bool isShowRequired)
     }
 }
 
+namespace
+{
+bool compositeBitmap = false;
+static_assert(MATRIX_WIDTH <= 32, "Bitmap coverage uses one 32-bit mask per row");
+uint32_t bitmapCoverage[MATRIX_HEIGHT];
+}
+
+void BeginBitmapSnapshot(bool composite)
+{
+    compositeBitmap = composite;
+    if (composite)
+        memset(bitmapCoverage, 0, sizeof(bitmapCoverage));
+}
+
+void DrawCachedBitmap()
+{
+    if (!withBMP || !bmpArray)
+        return;
+    if (!compositeBitmap)
+    {
+        matrix->drawRGBBitmap(bmpPosX, bmpPosY, bmpArray.get(), bmpWidth, bmpHeight);
+        return;
+    }
+
+    // Keep text visible in gaps while still painting black bitmap pixels.
+    for (int y = 0; y < MATRIX_HEIGHT; ++y)
+    {
+        for (uint32_t row = bitmapCoverage[y]; row; row &= row - 1)
+        {
+            const int x = __builtin_ctz(row);
+            matrix->drawPixel(x, y, bmpArray[y * MATRIX_WIDTH + x]);
+        }
+    }
+}
+
 void DrawSingleBitmap(JsonObject &json)
 {
     int16_t h = json["size"]["height"].as<int16_t>();
@@ -575,19 +609,28 @@ void DrawSingleBitmap(JsonObject &json)
     bmpPosY = y;
     withBMP = true;
 
-    // Hier kann leider nicht die Funktion matrix->drawRGBBitmap() genutzt werde da diese Fehler in der Anzeige macht wenn es mehr wie 8x8 Pixel werden.
-    for (int16_t j = 0; j < h; j++, y++)
+    JsonArray &pixels = json["data"].as<JsonArray>();
+    auto it = pixels.begin();
+    size_t index = 0;
+    for (int row = 0; row < h; ++row)
     {
-        for (int16_t i = 0; i < w; i++)
+        const int pixelY = y + row;
+        for (int col = 0; col < w; ++col, ++it, ++index)
         {
-            matrix->drawPixel(x + i, y, json["data"][j * w + i].as<uint16_t>());
+            const int pixelX = x + col;
+            const uint16_t pixel = (*it).as<uint16_t>();
+            matrix->drawPixel(pixelX, pixelY, pixel);
+            if (!compositeBitmap)
+            {
+                bmpArray[index] = pixel;
+            }
+            else if (pixelX >= 0 && pixelX < MATRIX_WIDTH && pixelY >= 0 && pixelY < MATRIX_HEIGHT)
+            {
+                bmpArray[pixelY * MATRIX_WIDTH + pixelX] = pixel;
+                bitmapCoverage[pixelY] |= uint32_t{1} << pixelX;
+            }
         }
     }
-
-    // JsonArray in IntArray konvertieren
-    // dies ist nötig für diverse kleine Logiken z.B. Scrolltext
-    // bei Multibitmaps landet hier nur eine der Bitmaps - das ist aber egal, da dann eh nicht gescrollt wird
-    json["data"].as<JsonArray>().copyTo(bmpArray.get(), MAX_BITMAP_PIXELS);
 }
 
 void DrawClock(bool fromJSON)

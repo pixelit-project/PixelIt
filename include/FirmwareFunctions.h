@@ -70,6 +70,8 @@ void ScrollText(bool isFadeInRequired);
 void StopTextColorAnimation();
 bool ServiceTextColorAnimation(uint32_t now);
 void AnimateBMP(bool isShowRequired);
+void BeginBitmapSnapshot(bool composite);
+void DrawCachedBitmap();
 void DrawSingleBitmap(JsonObject &json);
 void DrawClock(bool fromJSON);
 void DrawWeekDay();
