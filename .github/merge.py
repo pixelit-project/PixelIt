@@ -45,7 +45,7 @@ for item in os.listdir(root_dir):
                 print(f"> Merging firmware to {firmware_combined_path}...")
                 if "esp32c3" in item.lower():
                     chip = "esp32c3"
-                    flash_mode = "qio"
+                    flash_mode = "dio"
                     flash_freq = "80m"
                     bootloader_offset = "0x0"
                 else:
