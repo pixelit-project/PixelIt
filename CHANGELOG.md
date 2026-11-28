@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+-   Add ESP32-C3 (ESP32-C3-DevKitM-1) firmware target with board-specific GPIO pin options and DIO flash.
 -   Add directional gradients, rainbow text and per-character colors to the screen API.
 
 ### 3.1.0 (2026-11-23)

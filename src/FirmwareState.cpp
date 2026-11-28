@@ -75,6 +75,10 @@ bool btnLastPublishState[] = {false, false, false};
 String btnPin[] = {"GPIO_NUM_26", "GPIO_NUM_27", "GPIO_NUM_14"}; // UlanziTC001 workaround to tweak WebUI
 bool btnEnabled[] = {true, true, true};
 btnActions btnAction[] = {btnAction_DoNothing, btnAction_ToggleSleepMode, btnAction_GotoClock};
+#elif defined(CONFIG_IDF_TARGET_ESP32C3)
+String btnPin[] = {"GPIO_NUM_0", "GPIO_NUM_1", "GPIO_NUM_2"};
+bool btnEnabled[] = {false, false, false};
+btnActions btnAction[] = {btnAction_ToggleSleepMode, btnAction_GotoClock, btnAction_DoNothing};
 #else
 String btnPin[] = {"Pin_D0", "Pin_D4", "Pin_D5"};
 bool btnEnabled[] = {false, false, false};

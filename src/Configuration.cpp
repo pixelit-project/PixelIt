@@ -2,6 +2,22 @@
 #include "Tools.h"
 #include "SensorPublishJson.h"
 
+void SetPinConfig(JsonObject &json, String key, String &target)
+{
+    if (!json.containsKey(key))
+        return;
+
+    String pin = json[key].as<char *>();
+    if (IsValidPin(pin))
+    {
+        target = pin;
+    }
+    else
+    {
+        Log(F("SetConfig"), String("Invalid pin for ") + key + String("; preserved previous value"));
+    }
+}
+
 void SaveConfig()
 {
     // save the custom parameters to FS
@@ -427,37 +443,15 @@ void SetConfigVariables(JsonObject &json)
         gasOffset = json["gasOffset"].as<float>();
     }
 
-    if (json.containsKey("dfpRXpin"))
-    {
-        dfpRXPin = json["dfpRXpin"].as<char *>();
-    }
-
-    if (json.containsKey("dfpTXpin"))
-    {
-        dfpTXPin = json["dfpTXpin"].as<char *>();
-    }
-
-    if (json.containsKey("onewirePin"))
-    {
-        onewirePin = json["onewirePin"].as<char *>();
-    }
-
-    if (json.containsKey("SCLPin"))
-    {
-        SCLPin = json["SCLPin"].as<char *>();
-    }
-
-    if (json.containsKey("SDAPin"))
-    {
-        SDAPin = json["SDAPin"].as<char *>();
-    }
+    SetPinConfig(json, "dfpRXpin", dfpRXPin);
+    SetPinConfig(json, "dfpTXpin", dfpTXPin);
+    SetPinConfig(json, "onewirePin", onewirePin);
+    SetPinConfig(json, "SCLPin", SCLPin);
+    SetPinConfig(json, "SDAPin", SDAPin);
 
     for (uint b = 0; b < 3; b++)
     {
-        if (json.containsKey("btn" + String(b) + "Pin"))
-        {
-            btnPin[b] = json["btn" + String(b) + "Pin"].as<char *>();
-        }
+        SetPinConfig(json, "btn" + String(b) + "Pin", btnPin[b]);
         if (json.containsKey("btn" + String(b) + "PressedLevel"))
         {
             btnPressedLevel[b] = json["btn" + String(b) + "PressedLevel"].as<int>();
