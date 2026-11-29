@@ -889,6 +889,22 @@ export default {
     --hold-block: #9b641f;
     --builder-border: rgba(128, 128, 128, .25);
     --builder-tint: rgba(128, 128, 128, .06);
+    --block-surface: #fafafa;
+    --block-border: #a4a4a4;
+    --block-heading-bg: #eee;
+}
+
+.theme--dark .screen-builder {
+    --text-block: #78b6ff;
+    --bitmap-block: #59cfad;
+    --bitmapAnimation-block: #5dcee7;
+    --bars-block: #ff8c95;
+    --clock-block: #cba8ef;
+    --transition-block: #b3a4fb;
+    --hold-block: #f2b363;
+    --block-surface: #252525;
+    --block-border: #686868;
+    --block-heading-bg: #343434;
 }
 .block-text { --block-color: var(--text-block); }
 .block-bitmap { --block-color: var(--bitmap-block); }
@@ -916,7 +932,7 @@ export default {
 .palette-block:not(:disabled) .v-icon { color: var(--block-color); }
 .block-stack {
     display: grid;
-    gap: 12px;
+    gap: 18px;
 }
 .block-drop-active .block-stack {
     outline: 2px dashed var(--v-primary-base, #1976d2);
@@ -926,22 +942,32 @@ export default {
 .screen-block {
     min-width: 0;
     padding: 0 12px 12px;
-    border: 1px solid var(--builder-border);
-    border-inline-start: 3px solid var(--block-color);
+    border: 1px solid var(--block-border);
+    border-inline-start: 5px solid var(--block-color);
     border-radius: 8px;
-    background: var(--builder-tint);
+    background: var(--block-surface);
 }
 .block-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 43px;
-    border-bottom: 1px solid var(--builder-border);
-    margin-bottom: 12px;
+    min-height: 46px;
+    margin: 0 -12px 12px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--block-border);
+    border-start-end-radius: 7px;
+    background: var(--block-heading-bg);
 }
 .block-heading h3 {
-    font-size: 15px;
+    color: rgba(0, 0, 0, .87);
+    font-size: 16px;
     line-height: 1.4;
+}
+.theme--dark .block-heading h3 {
+    color: #fff;
+}
+.block-heading h3 .v-icon {
+    color: var(--block-color);
 }
 .block-placeholder {
     padding: 12px;
