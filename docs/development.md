@@ -210,6 +210,46 @@ The existing shared-state model is retained so this reorganization does not chan
 initialization order or device behavior. Add definitions to `.cpp` files and only
 declarations to headers to avoid duplicate storage and implementations.
 
+## WebUI JSON Designer
+
+The main menu lists JSON Designer below Pixel Creator. The designer uses
+blocks for text effects, static RGB565 bitmaps,
+bitmap animation, lines, the clock, a transition and an optional hold. The matrix preview uses the firmware's PixelIt
+and Adafruit GFX glyphs, cursor offsets and scrolling viewport. When upgrading
+fonts, update the matching tables in PixelIt.WebUI and check the preview tests.
+The browser previews standard text, bitmap composition, line placement and
+animation frames. Animation previews and text color cycles run automatically
+while the designer is visible. The browser approximates the FastLED rainbow
+palette. The clock preview uses a sample time. Use a device to check entrance
+effects, clock options and hardware brightness.
+
+Bitmap and animation blocks can load artwork by Gallery ID. They reuse the
+WebUI Gallery cache or request the existing PixelIt.API bitmap endpoint. The
+designer resolves the ID to RGB565 pixels in the browser and exports the
+standard screen payload. Draft content and export settings are saved in browser
+storage so reloading does not depend on another Gallery request.
+
+The Creator can transfer a selected frame or the whole animation without
+sending a command. An explicit device test sends one existing WebSocket
+screen message using the device's advertised animation and message budgets.
+Static bitmaps in a device test share a one-matrix pixel budget. Extra device
+commands in imported payloads remain available through the existing Test tools.
+The hold uses the envelope's `forcedDuration` in milliseconds for screen content. Expiry allows
+subsequent screens to replace the test screen. Plain screen exports use the
+existing HTTP and MQTT payload format.
+
+Deploy the matching PixelIt.WebUI bundle through the existing build pipeline.
+When this feature reaches a stable release, update the WebUI navigation and JSON Designer documentation in
+PixelIt.Docs to cover blocks, bitmap transfer, Gallery IDs, local draft recovery,
+the matrix preview, highlighted JSON import and export, and device test hold behavior.
+
+Static bitmap groups reuse the existing RGB565 snapshot buffer. A 32-bit
+coverage mask per matrix row tracks pixels to restore over scrolling text,
+including opaque black pixels. Single bitmaps and animation frames keep the
+rectangular snapshot path. When an animation and static bitmaps share a
+payload, the animation frame remains the scroll overlay. Update the
+`Bitmaps` section in PixelIt.Docs when this reaches a stable release.
+
 ## Animation memory and scheduling
 
 Limits are defined in [ScreenLimits.h](../include/ScreenLimits.h) and validated

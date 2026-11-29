@@ -10,7 +10,8 @@ root = Path(__file__).resolve().parents[2]
 source = '\n'.join((root / 'src' / name).read_text()
                    for name in ('Api.cpp', 'Display.cpp'))
 start = source.index('void AnimateBMP(bool isShowRequired)\n{')
-end = source.index('\nvoid DrawSingleBitmap(', start)
+end = source.index('\nnamespace\n{\nbool compositeBitmap', start)
+bitmap_end = source.index('\nvoid DrawClock(', end)
 publish_start = source.index('bool PublishMqtt(')
 prepare_start = source.index('bool PrepareBitmapStorage()\n{')
 prepare_end = source.index('\nvoid SendWebSocketJson(', prepare_start)
@@ -35,13 +36,22 @@ unsigned long animationLastRenderedMillis=0, animationMaxFrameGap=0;
 uint32_t animationRenderedFrames=0, animationFailedLedFrames=0;
 unsigned long millis() { static unsigned long tick=0; return ++tick; }
 int animateBMPCounter, animateBMPLimitLoops, animateBMPLoopCount;
-bool scrollTextAktivLoop;
+bool scrollTextAktivLoop, withBMP;
+#define F(text) text
+void Log(const char *, const char *) {}
 bool RedrawAnimatedText(uint32_t) { return false; }
 bool animateBMPAktivLoop, animateBMPRubberbandingAktiv, animateBMPReverse;
 int bmpPosX=0, bmpPosY=0, bmpWidth=8, bmpHeight=8;
 std::vector<int> shown;
 struct Matrix {
- void drawRGBBitmap(int,int,const uint16_t *pixels,int,int) { shown.push_back(pixels[1]); }
+ uint16_t framebuffer[MATRIX_HEIGHT][MATRIX_WIDTH]{};
+ void drawPixel(int x, int y, uint16_t pixel) {
+  if(x>=0 && x<MATRIX_WIDTH && y>=0 && y<MATRIX_HEIGHT) framebuffer[y][x]=pixel;
+ }
+ void drawRGBBitmap(int x,int y,const uint16_t *pixels,int w,int h) {
+  if(w*h>1) shown.push_back(pixels[1]);
+  for(int row=0;row<h;++row) for(int col=0;col<w;++col) drawPixel(x+col,y+row,pixels[row*w+col]);
+ }
  void show() {}
 } display;
 Matrix *matrix = &display;
@@ -60,7 +70,7 @@ struct MqttClient {
 } client;
 // The firmware declares the default argument in FirmwareFunctions.h.
 bool PublishMqtt(const char *topic, const char *payload, bool retained = false);
-''' + source[publish_start:prepare_start] + source[prepare_start:prepare_end] + source[start:end] + r'''
+''' + source[publish_start:prepare_start] + source[prepare_start:prepare_end] + source[start:bitmap_end] + r'''
 void validate(int count, int pixels, bool expected, int firstPixel=2) {
  DynamicJsonBuffer buffer;
  JsonObject &screen=buffer.createObject();
@@ -73,7 +83,44 @@ void validate(int count, int pixels, bool expected, int firstPixel=2) {
  assert(IsValidBitmapAnimation(screen)==expected);
  assert(PrepareBitmapAnimation(screen)==expected);
 }
+void testBitmapSnapshot() {
+ DynamicJsonBuffer buffer;
+ auto &left = buffer.parseObject(R"({"size":{"width":3,"height":1},"position":{"x":-1,"y":0},"data":[8,11,0]})");
+ auto &right = buffer.parseObject(R"({"size":{"width":2,"height":1},"position":{"x":30,"y":0},"data":[21,22]})");
+ auto &overlap = buffer.parseObject(R"({"size":{"width":2,"height":1},"position":{"x":31,"y":0},"data":[23,24]})");
+ BeginBitmapSnapshot(true);
+ DrawSingleBitmap(left);
+ DrawSingleBitmap(right);
+ DrawSingleBitmap(overlap);
+ display.framebuffer[0][0]=99;
+ display.framebuffer[0][1]=99;
+ display.framebuffer[0][2]=99;
+ display.framebuffer[0][30]=99;
+ display.framebuffer[0][31]=99;
+ DrawCachedBitmap();
+ assert(display.framebuffer[0][0]==11 && display.framebuffer[0][1]==0 && display.framebuffer[0][2]==99);
+ assert(display.framebuffer[0][30]==21 && display.framebuffer[0][31]==23);
+
+ // A subsequent single bitmap uses its original size and the compact snapshot.
+ BeginBitmapSnapshot(false);
+ DrawSingleBitmap(right);
+ display.framebuffer[0][0]=99;
+ display.framebuffer[0][31]=99;
+ DrawCachedBitmap();
+ assert(display.framebuffer[0][0]==99 && display.framebuffer[0][31]==22);
+
+ // A new composite clears coverage from both previous screens.
+ BeginBitmapSnapshot(true);
+ DrawSingleBitmap(overlap);
+ display.framebuffer[0][0]=99;
+ display.framebuffer[0][30]=99;
+ display.framebuffer[0][31]=99;
+ DrawCachedBitmap();
+ assert(display.framebuffer[0][0]==99 && display.framebuffer[0][30]==99 && display.framebuffer[0][31]==23);
+}
 int main(int argc, char **argv) {
+ testBitmapSnapshot();
+ shown.clear();
  assert(PublishMqtt("state","connected",true) && client.retained && client.size==256);
  std::string telemetry(2000,'x');
  assert(PublishMqtt("matrixinfo",telemetry.c_str()) && client.size==256);
