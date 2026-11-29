@@ -845,6 +845,23 @@ and excludes unsolicited documentation of unreleased features. Node-RED payloads
 and topics are unchanged. Device timing and ESP8266 peak-heap validation are still
 required for release verification.
 
+## Direct firmware updates from the WebUI
+
+The update view selects a newer release using PixelIt.API metadata, the device's
+build section and the configured release channel. After confirmation, the browser
+fetches the exact OTA image from the PixelIt.Docs Web Flasher asset directory.
+GitHub Pages permits this cross-origin read. The browser checks the ESP image
+header and sends the file through the existing multipart `firmware` upload to
+`/update`. The device flashes and reboots through the same handler
+as a manual upload. The browser holds the downloaded image before starting the
+upload. No device-side download buffer or background polling is added.
+
+The release workflow publishes GitHub release metadata before the Docs mirror
+finishes deploying. During that window, the WebUI offers a manual GitHub download
+and upload if the direct download fails. PixelIt.API needs no change. When the
+feature reaches stable, document **Update now**, its backup prompt and the manual
+fallback under **Update** in PixelIt.Docs `src/webinterface.md`.
+
 ## ESP32-C3 DFPlayer wiring
 
 The C3 build uses GPIO6 for the controller RX and GPIO7 for the controller TX.
