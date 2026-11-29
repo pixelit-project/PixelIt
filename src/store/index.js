@@ -437,6 +437,68 @@ export default new Vuex.Store({
                 value: 'SPI_CS0_GPIO_NUM',
             },
         ],
+        pinsESP32C3: [
+            {
+                text: 'GPIO 0',
+                value: 'GPIO_NUM_0',
+            },
+            {
+                text: 'GPIO 1',
+                value: 'GPIO_NUM_1',
+            },
+            {
+                text: 'GPIO 2',
+                value: 'GPIO_NUM_2',
+            },
+            {
+                text: 'GPIO 3',
+                value: 'GPIO_NUM_3',
+            },
+            {
+                text: 'GPIO 4',
+                value: 'GPIO_NUM_4',
+            },
+            {
+                text: 'GPIO 5',
+                value: 'GPIO_NUM_5',
+            },
+            {
+                text: 'GPIO 6',
+                value: 'GPIO_NUM_6',
+            },
+            {
+                text: 'GPIO 7',
+                value: 'GPIO_NUM_7',
+            },
+            {
+                text: 'GPIO 8',
+                value: 'GPIO_NUM_8',
+            },
+            {
+                text: 'GPIO 9',
+                value: 'GPIO_NUM_9',
+            },
+            {
+                text: 'GPIO 10',
+                value: 'GPIO_NUM_10',
+            },
+            {
+                text: 'GPIO 18',
+                value: 'GPIO_NUM_18',
+            },
+            {
+                text: 'GPIO 19',
+                value: 'GPIO_NUM_19',
+            },
+            {
+                text: 'GPIO 20',
+                value: 'GPIO_NUM_20',
+            },
+            {
+                text: 'GPIO 21',
+                value: 'GPIO_NUM_21',
+            },
+        ],
         btnLowHigh: [
             {
                 text: 'Active low',

@@ -12,18 +12,19 @@
                         <v-alert v-if="releaseError" class="mt-4 mb-0" type="warning" text dense>{{ releaseError }}</v-alert>
                     </v-card-text>
                     <v-divider />
-                    <v-card-text class="download-row">
+                    <v-card-text class="release-actions" :class="{ 'direct-update': !directUpdateBlocked }">
                         <div>
-                            <div class="font-weight-medium text--primary">Get the right firmware</div>
-                            <div class="text--secondary">Download the file for your hardware, then upload it below.</div>
-                            <div v-if="latestRelease && !matchingAsset" class="mt-1">No matching firmware download available. Check the release notes.</div>
+                            <h2 class="text--primary">{{ directUpdateBlocked ? 'Firmware update' : `Firmware ${latestRelease.version} is ready to install` }}</h2>
+                            <p id="direct-update-status" class="text--secondary mt-1 mb-4" role="status">
+                                {{ directUpdateBlocked || 'This page downloads the update and installs it on your PixelIt. No firmware file needed.' }}
+                            </p>
+                            <v-btn color="primary" large elevation="0" :disabled="!!directUpdateBlocked" aria-describedby="direct-update-status" @click="prepareDirectUpdate">
+                                <v-icon left>mdi-chip</v-icon> Update now
+                            </v-btn>
                         </div>
-                        <div class="download-actions">
-                        <v-btn text small href="https://github.com/pixelit-project/PixelIt/releases" target="_blank" rel="noopener noreferrer">Release notes <v-icon right small>mdi-open-in-new</v-icon></v-btn>
-                        <v-btn v-if="matchingAsset" color="primary" elevation="0" :href="matchingAsset.downloadURL" target="_blank" rel="noopener noreferrer">
-                            <v-icon left>mdi-download</v-icon> Download firmware
+                        <v-btn text small href="https://github.com/pixelit-project/PixelIt/releases" target="_blank" rel="noopener noreferrer">
+                            Release notes <v-icon right small>mdi-open-in-new</v-icon>
                         </v-btn>
-                        </div>
                     </v-card-text>
                 </v-card>
                 <div v-if="updateMessage" class="mb-6">
@@ -35,13 +36,16 @@
                 <v-row>
                     <v-col cols="12" md="6" class="d-flex">
                         <v-card class="update-card upload-card" elevation="2">
-                            <v-card-title><v-icon left color="primary">mdi-chip</v-icon><h2>Firmware</h2></v-card-title>
+                            <v-card-title><v-icon left color="primary">mdi-chip</v-icon><h2>Manual firmware update</h2></v-card-title>
                             <v-card-text>
-                                <p>Update the software running on your PixelIt.</p>
+                                <p>Use a local firmware file.</p>
                                 <v-file-input v-model="firmwareFile" :disabled="updateBusy" prepend-icon="" prepend-inner-icon="mdi-file-upload-outline" show-size filled accept=".bin" label="Select firmware (.bin)" dense />
                             </v-card-text>
-                            <v-card-actions>
-                                <ButtonCondition color="success" :condition="canUpdate && inputFWCheck" text="Update Firmware" icon="mdi-file-upload" :onclick="uploadFirmware" />
+                            <v-card-actions class="manual-firmware-actions">
+                                <ButtonCondition color="success" :condition="canUpdate && inputFWCheck" text="Upload firmware" icon="mdi-file-upload" :onclick="uploadFirmware" />
+                                <v-btn v-if="matchingAsset" text small :href="matchingAsset.downloadURL" target="_blank" rel="noopener noreferrer">
+                                    <v-icon left small>mdi-download</v-icon> Download firmware
+                                </v-btn>
                             </v-card-actions>
                         </v-card>
                     </v-col>
@@ -89,7 +93,8 @@
             <v-card>
                 <v-card-title>Prepare {{ pendingKind }} update</v-card-title>
                 <v-card-text>
-                    <p>Selected file: {{ pendingFile ? pendingFile.name : '' }}</p>
+                    <p v-if="pendingRelease">Update {{ pendingRelease.hardware }} to {{ pendingRelease.version }}.</p>
+                    <p v-else>Selected file: {{ pendingFile ? pendingFile.name : '' }}</p>
                     <v-alert v-if="fileWarning" type="warning" text>{{ fileWarning }}</v-alert>
                     <v-checkbox v-if="fileWarning && !fileBlocked" v-model="acceptFileWarning" label="I have verified that this file is compatible." />
                     <p>Save a configuration backup before updating.</p>
@@ -128,7 +133,7 @@
 import DownloadStats from '../components/DownloadStats';
 import { notify } from '../utils/feedback';
 import ButtonCondition from '../components/ButtonCondition';
-import { firmwareWarning, releaseAsset } from '../utils/update';
+import { firmwareWarning, isNewVersionAvailable, releaseAsset } from '../utils/update';
 export default {
     name: 'Update',
     components: { DownloadStats, ButtonCondition },
@@ -137,6 +142,8 @@ export default {
             updateDialog: false,
             pendingKind: '',
             pendingFile: null,
+            pendingRelease: null,
+            downloadController: null,
             acceptFileWarning: false,
             backupMessage: '',
             updateStatus: '',
@@ -154,6 +161,9 @@ export default {
     },
     beforeDestroy() {
         clearTimeout(this.restartTimer);
+        const download = this.downloadController;
+        this.downloadController = null;
+        if (download) download.abort();
         if (this.uploadRequest) this.uploadRequest.abort();
     },
     watch: {
@@ -184,10 +194,31 @@ export default {
                 ? 'Latest release could not be loaded. Use the releases link to download firmware manually.' : '';
         },
         matchingAsset() { return releaseAsset(this.latestRelease, this.hardware); },
-        updateBusy() { return ['uploading', 'installing', 'restarting'].includes(this.updateStatus); },
+        directAsset() {
+            const release = this.latestRelease;
+            const asset = this.matchingAsset;
+            if (!asset || !this.installedVersion || !isNewVersionAvailable(this.installedVersion, release.version)) return null;
+            const version = release.version.replace(/^v/i, '');
+            return asset.fileName === `firmware_v${version}_${this.hardware}.bin` ? asset : null;
+        },
+        directUpdateBlocked() {
+            if (this.$demoMode) return 'Firmware updates are unavailable in demo mode.';
+            if (this.updateBusy) return 'An update is in progress.';
+            if (!this.sockedIsConnected) return 'Connect to your PixelIt to check for an update.';
+            if (!this.latestRelease) return this.releaseError ? 'Release information is unavailable.' : 'Checking for firmware updates…';
+            if (!this.installedVersion || !this.hardware) return 'Waiting for device information…';
+            if (!isNewVersionAvailable(this.installedVersion, this.latestRelease.version)) return 'Your firmware is up to date.';
+            if (!this.directAsset) return 'No matching firmware update is available for this device.';
+            return '';
+        },
+        updateBusy() { return ['downloading', 'uploading', 'installing', 'restarting'].includes(this.updateStatus); },
         canUpdate() { return this.sockedIsConnected && !this.updateBusy && !this.$demoMode; },
-        fileWarning() { return firmwareWarning(this.pendingFile, this.hardware, this.pendingKind); },
+        fileWarning() { return !this.pendingRelease && firmwareWarning(this.pendingFile, this.hardware, this.pendingKind); },
         fileBlocked() {
+            if (this.pendingRelease) {
+                return !this.directAsset || this.pendingRelease.asset !== this.directAsset ||
+                    this.pendingRelease.hardware !== this.hardware || this.pendingRelease.version !== this.latestRelease.version;
+            }
             return !this.pendingFile || !/\.bin$/i.test(this.pendingFile.name) || !this.pendingFile.size || /\.full-upgrade\.bin$/i.test(this.pendingFile.name) || (this.pendingKind === 'filesystem' && /^firmware_v/i.test(this.pendingFile.name));
         },
         sockedIsConnected() {
@@ -217,13 +248,27 @@ export default {
         uploadFilesystem() { this.prepareUpdate('filesystem', this.filesystemFile); },
         prepareUpdate(kind, file) {
             if (!this.canUpdate || !file) return;
+            this.pendingRelease = null;
             this.pendingKind = kind;
             this.pendingFile = file;
             this.acceptFileWarning = false;
             this.backupMessage = '';
             this.updateDialog = true;
         },
-        startUpdate() {
+        prepareDirectUpdate() {
+            if (!this.canUpdate || !this.directAsset) return;
+            this.pendingKind = 'firmware';
+            this.pendingFile = null;
+            this.pendingRelease = {
+                asset: this.directAsset,
+                version: this.latestRelease.version,
+                hardware: this.hardware,
+            };
+            this.acceptFileWarning = false;
+            this.backupMessage = '';
+            this.updateDialog = true;
+        },
+        async startUpdate() {
             if (!this.canUpdate || this.fileBlocked || (this.fileWarning && !this.acceptFileWarning)) return;
             if (!this.$pixelitHost) {
                 this.updateStatus = 'error';
@@ -231,9 +276,48 @@ export default {
                 this.updateDialog = false;
                 return;
             }
-            const formData = new FormData();
-            formData.append(this.pendingKind, this.pendingFile);
             this.updateDialog = false;
+            if (this.pendingRelease) {
+                const file = await this.downloadFirmware(this.pendingRelease.asset.fileName);
+                if (file) this.sendUpdate(file);
+                return;
+            }
+            this.sendUpdate(this.pendingFile);
+        },
+        async downloadFirmware(fileName) {
+            this.updateStatus = 'downloading';
+            this.updateMessage = 'Downloading firmware. Keep this page open.';
+            const controller = new AbortController();
+            this.downloadController = controller;
+            const timeout = setTimeout(() => controller.abort(), 60000);
+            try {
+                const url = `https://pixelit-project.github.io/pixelit_flasher/firmware/${encodeURIComponent(fileName)}`;
+                const response = await fetch(url, { signal: controller.signal });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const image = await response.blob();
+                const header = new Uint8Array(await image.slice(0, 1).arrayBuffer());
+                if (header[0] !== 0xe9) throw new Error('Invalid firmware image');
+                if (this.downloadController !== controller) return null;
+                if (this.fileBlocked || !this.sockedIsConnected) {
+                    this.updateStatus = 'error';
+                    this.updateMessage = 'The device or selected release changed. Check the connection and start the update again.';
+                    return null;
+                }
+                return new File([image], fileName);
+            } catch (error) {
+                if (this.downloadController === controller) {
+                    this.updateStatus = 'error';
+                    this.updateMessage = 'Could not download the firmware. Try again later or use Download firmware and upload it manually.';
+                }
+                return null;
+            } finally {
+                clearTimeout(timeout);
+                if (this.downloadController === controller) this.downloadController = null;
+            }
+        },
+        sendUpdate(file) {
+            const formData = new FormData();
+            formData.append(this.pendingKind, file);
             this.uploadProgress = 0;
             this.updateStatus = 'uploading';
             this.updateMessage = 'Uploading update. Keep the PixelIt powered on.';
@@ -268,8 +352,10 @@ export default {
                     this.updateStatus = 'error';
                     this.updateMessage = 'Reconnection was not confirmed. Check power and network, then reload this page to verify the installed version.';
                 }, 90000);
-                if (this.pendingKind === 'firmware') this.firmwareFile = null;
-                else this.filesystemFile = null;
+                if (!this.pendingRelease) {
+                    if (this.pendingKind === 'firmware') this.firmwareFile = null;
+                    else this.filesystemFile = null;
+                }
                 // The websocket plugin automatically reconnects after closing.
                 if (this.$socket) this.$socket.close();
             };
@@ -376,8 +462,10 @@ export default {
 .version-grid { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 24px; }
 .version-grid strong { display: block; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; color: var(--v-primary-base); }
 .update-label { display: block; margin-bottom: 6px; font-size: 12px; }
-.download-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.download-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.release-actions { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.direct-update { border-inline-start: 4px solid var(--v-primary-base); }
+.manual-firmware-actions { flex-wrap: wrap; gap: 8px; }
+.manual-firmware-actions > .v-btn + .v-btn { margin-left: 0; }
 .upload-card { display: flex; flex-direction: column; width: 100%; }
 .upload-card > .v-card__text { flex: 1; padding-top: 0; padding-bottom: 0; }
 .upload-card > .v-card__actions { padding: 0 24px 24px; }
