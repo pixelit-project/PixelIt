@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+-   (jekader) Add ESP32-C3 target.
 -   (o0shojo0o) Keep multiple static bitmaps visible during scrolling text.
 -   (o0shojo0o) Build screens with visual blocks and highlighted JSON in the new JSON Designer page.
 -   (o0shojo0o) Add clock, lines, animation and text effects to the JSON Designer.
@@ -11,6 +12,7 @@
 -   (o0shojo0o) Fix visible pixel sparkle on the Ulanzi TC001.
 -   (o0shojo0o) Hide empty bullets in the WebUI release notes.
 -   (o0shojo0o) Prompt users to reload when the WebUI changes after reconnecting.
+
 
 ### 3.1.0 (2026-11-23)
 

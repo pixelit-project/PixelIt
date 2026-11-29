@@ -845,6 +845,13 @@ and excludes unsolicited documentation of unreleased features. Node-RED payloads
 and topics are unchanged. Device timing and ESP8266 peak-heap validation are still
 required for release verification.
 
+## ESP32-C3 DFPlayer wiring
+
+The C3 build uses GPIO6 for the controller RX and GPIO7 for the controller TX.
+Connect them to DFPlayer TX and RX respectively. GPIO20 and GPIO21 are the
+default UART0 console pins on this board profile. Verify DFPlayer playback
+and console output together on the target board.
+
 ## ESP32 animation profile
 
 `include/ScreenLimits.h` keeps platform-specific animation and transport budgets

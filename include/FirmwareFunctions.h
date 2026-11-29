@@ -86,6 +86,7 @@ LEDColorCorrection GetUserColorCorrection();
 int *GetUserCutomCorrection();
 LightDependentResistor::ePhotoCellKind TranslatePhotocell(String photocell);
 uint8_t TranslatePin(String pin);
+bool IsValidPin(String pin);
 void ClearTextArea();
 void ClearBMPArea();
 int DayOfWeekFirstMonday(int OrigDayofWeek);
