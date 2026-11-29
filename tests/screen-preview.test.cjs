@@ -86,3 +86,24 @@ const sequence = { animationDelay: 100, data: [Array(64).fill(0), Array(64).fill
 assert.equal(testMessage({ bitmapAnimation: sequence }, 5000).setScreen.bitmapAnimation, sequence);
 assert.throws(() => testMessage({ bitmapAnimation: sequence }, 5000, { frames: 1, pixels: 1792 }), /up to 1 frames/);
 assert.throws(() => testMessage({ bitmapAnimation: sequence }, 5000, { messageBytes: 256 }), /device limit/);
+
+const gradientLine = {
+    hexColor: '#ff0000', gradientEnd: '#0000ff', position: { x: 7, y: 7, x2: 0, y2: 7 },
+    pixelColors: [null, '#00ff00'],
+};
+const noText = layoutText({});
+const gradientPixels = renderScreen({ bar: gradientLine }, noText);
+assert.equal(gradientPixels[231], 0xf800);
+assert.equal(gradientPixels[230], 0x07e0);
+assert.equal(gradientPixels[224], 0x001f);
+const directed = { ...gradientLine, gradientDirection: 'leftToRight' };
+assert.equal(renderScreen({ bars: [directed] }, noText)[224], 0xf800);
+const movingLine = { ...gradientLine, rainbow: true, gradientCycleMs: 1000 };
+const t0 = renderScreen({ bar: movingLine }, noText, null, 0, 0, 0);
+const t1 = renderScreen({ bar: movingLine }, noText, null, 0, 0, 500);
+assert.notEqual(t0[231], t1[231]);
+assert.equal(t1[230], 0x07e0);
+const cover = { size: { width: 1, height: 1 }, position: { x: 7, y: 7 }, data: [0] };
+assert.equal(renderScreen({ bar: movingLine, bitmap: cover }, noText, null, 0, 0, 500)[231], 0);
+assert.equal(renderScreen({ bar: movingLine }, noText, 0, 0, 0, 500)[231], 0);
+console.log('Line effects: direction, LED overrides, animated rainbow and composition passed.');

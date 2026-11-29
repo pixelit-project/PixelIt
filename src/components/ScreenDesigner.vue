@@ -42,13 +42,42 @@
                                     <h3><v-icon small left>mdi-vector-line</v-icon>Lines</h3>
                                     <v-btn text small :disabled="lines.length >= 32" @click="addLine">Add line</v-btn>
                                 </div>
-                                <div v-for="(line, index) in lines" :key="index" class="layer-row">
-                                    <input class="layer-color" type="color" :aria-label="'Line ' + (index + 1) + ' color'"
-                                        :value="blockColor(line)" @input="editLine(index, 'hexColor', $event.target.value)" />
-                                    <v-text-field v-for="axis in lineAxes" :key="axis.key" :aria-label="'Line ' + (index + 1) + ' ' + axis.label"
-                                        :label="axis.label" :value="coordinate(line, axis.key)" type="number" dense outlined hide-details
-                                        :min="0" :max="axis.max" @change="editLine(index, axis.key, $event, axis.max)" />
-                                    <v-btn icon small :aria-label="'Remove line ' + (index + 1)" @click="removeLine(index)"><v-icon small>mdi-close</v-icon></v-btn>
+                                <div v-for="(line, index) in lines" :key="index">
+                                    <div class="layer-row">
+                                        <input class="layer-color" type="color" :aria-label="'Line ' + (index + 1) + ' color'"
+                                            :value="blockColor(line)" @input="editLine(index, 'hexColor', $event.target.value)" />
+                                        <v-text-field v-for="axis in lineAxes" :key="axis.key" :aria-label="'Line ' + (index + 1) + ' ' + axis.label"
+                                            :label="axis.label" :value="coordinate(line, axis.key)" type="number" dense outlined hide-details
+                                            :min="0" :max="axis.max" @change="editLine(index, axis.key, $event, axis.max)" />
+                                        <v-btn icon small :aria-label="'Remove line ' + (index + 1)" @click="removeLine(index)"><v-icon small>mdi-close</v-icon></v-btn>
+                                    </div>
+                                    <details class="block-details">
+                                        <summary>Line {{ index + 1 }} color effects</summary>
+                                        <div class="field-row effect-fields">
+                                            <v-select :value="colorEffect(line)" :items="textEffects" label="Color effect"
+                                                dense outlined hide-details @change="setLineEffect(index, $event)" />
+                                            <v-select v-if="colorEffect(line) !== 'solid'" :value="line.gradientDirection || ''"
+                                                :items="lineDirections" label="Direction" dense outlined hide-details
+                                                @change="setLineField(index, 'gradientDirection', $event)" />
+                                            <label v-if="colorEffect(line) === 'gradient'" class="inline-color">End color
+                                                <input type="color" :value="line.gradientEnd"
+                                                    @input="setLineField(index, 'gradientEnd', $event.target.value)" />
+                                            </label>
+                                            <v-text-field v-if="colorEffect(line) !== 'solid'" :value="line.gradientCycleMs"
+                                                label="Color cycle (ms)" placeholder="Static" type="number" min="250" max="60000"
+                                                dense outlined hide-details @change="setLineCycle(index, $event)" />
+                                        </div>
+                                        <div v-if="linePixelOptions[index].length" class="character-colors">
+                                            <v-select :value="selectedLinePixel(index)" :items="linePixelOptions[index]" label="LED"
+                                                dense outlined hide-details @change="$set(linePixelIndices, index, $event)" />
+                                            <label class="inline-color">LED color
+                                                <input type="color" :value="linePixelColor(index) || blockColor(line)"
+                                                    @input="setLinePixelColor(index, $event.target.value)" />
+                                            </label>
+                                            <v-btn text small :disabled="!linePixelColor(index)"
+                                                @click="setLinePixelColor(index, null)">Reset LED</v-btn>
+                                        </div>
+                                    </details>
                                 </div>
                             </section>
                             <section v-if="hasBitmap" class="screen-block block-bitmap">
@@ -260,7 +289,7 @@ import Liveview from './Liveview';
 import GalleryIdInput from './GalleryIdInput';
 import { PrismEditor } from 'vue-prism-editor';
 import { highlight, languages } from 'prismjs/components/prism-core';
-import { coordinate, previewHex, layoutText, renderScreen, supportedCharacters, textColorCycleDuration } from '../utils/screenPreview';
+import { coordinate, previewHex, layoutText, linePixels, renderScreen, supportedCharacters, textColorCycleDuration } from '../utils/screenPreview';
 import { galleryDeviceLimits } from '../utils/galleryCompatibility';
 import actionFeedback from '../mixins/actionFeedback';
 import { copyToClipboard } from '../utils/clipboard';
@@ -285,6 +314,7 @@ export default {
             animationTimer: null,
             colorCycleTimer: null,
             colorCycleStart: null,
+            linePixelIndices: {},
             lineAxes: [
                 { key: 'x', label: 'Start X', max: 31 }, { key: 'y', label: 'Start Y', max: 7 },
                 { key: 'x2', label: 'End X', max: 31 }, { key: 'y2', label: 'End Y', max: 7 },
@@ -354,6 +384,12 @@ export default {
         },
         textLayout() { return layoutText(this.text); },
         colorCycleDuration() { return textColorCycleDuration(this.text); },
+        hasLineCycles() { return this.lines.some(line => textColorCycleDuration(line)); },
+        lineDirections() { return [{ text: 'Start → end', value: '' }, ...this.directions]; },
+        linePixelOptions() {
+            return this.lines.map(line => linePixels(line).filter(([, , index]) => index < 64)
+                .map(([x, y, index]) => ({ text: `LED ${index + 1} (${x}, ${y})`, value: index })));
+        },
         scrollDelay() {
             const configured = this.$store.state.configData.scrollTextDefaultDelay;
             return Math.max(16, Math.min(10000, Number(this.text.scrollTextDelay || configured) || 100));
@@ -375,8 +411,7 @@ export default {
             return galleryDeviceLimits(state) || state.animationLimits || {};
         },
         textEffect() {
-            if (this.text.rainbow) return 'rainbow';
-            return this.validHex(this.text.gradientEnd) ? 'gradient' : 'solid';
+            return this.colorEffect(this.text);
         },
         colorDirection() {
             const direction = this.text.gradientDirection;
@@ -472,6 +507,7 @@ export default {
         text: 'restartScrollPreview',
         scrollDelay: 'syncScrollVisibility',
         colorCycleDuration: 'syncColorCycleVisibility',
+        hasLineCycles: 'syncColorCycleVisibility',
         'animation.data': 'restartAnimation',
         'animation.animationDelay': 'restartAnimation',
         'animation.rubberbanding': 'restartAnimation',
@@ -573,6 +609,7 @@ export default {
             this.replaceLines([...this.lines, { hexColor: '#50B8FF', position: { x: 0, y, x2: 31, y2: y } }]);
         },
         removeLine(index) {
+            this.linePixelIndices = {};
             this.replaceLines(this.lines.filter((line, current) => current !== index));
         },
         editLine(index, key, value, max) {
@@ -617,19 +654,62 @@ export default {
             if (!bitmaps.length) this.removeBlock('bitmaps');
             else this.draft.screen = { ...this.screen, bitmaps };
         },
-        setTextEffect(effect) {
-            const text = { ...this.text };
-            delete text.rainbow;
-            if (effect === 'rainbow') text.rainbow = true;
-            if (effect === 'gradient') text.gradientEnd = this.validHex(text.gradientEnd) ? text.gradientEnd : '#FF0088';
-            else delete text.gradientEnd;
+        colorEffect(block) {
+            if (block.rainbow === true) return 'rainbow';
+            return this.validHex(block.gradientEnd) ? 'gradient' : 'solid';
+        },
+        withColorEffect(block, effect) {
+            const settings = { ...block };
+            delete settings.rainbow;
+            if (effect === 'rainbow') settings.rainbow = true;
+            if (effect === 'gradient') settings.gradientEnd = this.validHex(settings.gradientEnd) ? settings.gradientEnd : '#FF0088';
+            else delete settings.gradientEnd;
             if (effect === 'solid') {
-                delete text.gradientDirection;
-                delete text.gradientCycleMs;
-            } else {
-                text.gradientDirection = this.colorDirection || 'leftToRight';
+                delete settings.gradientDirection;
+                delete settings.gradientCycleMs;
             }
+            return settings;
+        },
+        setTextEffect(effect) {
+            const text = this.withColorEffect(this.text, effect);
+            if (effect !== 'solid') text.gradientDirection = this.colorDirection || 'leftToRight';
             this.draft.screen = { ...this.screen, text };
+        },
+        setLineEffect(index, effect) {
+            const lines = this.lines.slice();
+            lines[index] = this.withColorEffect(lines[index], effect);
+            this.replaceLines(lines);
+        },
+        setLineField(index, key, value) {
+            const lines = this.lines.slice();
+            const line = { ...lines[index] };
+            if (value === '') delete line[key];
+            else line[key] = value;
+            lines[index] = line;
+            this.replaceLines(lines);
+        },
+        setLineCycle(index, value) {
+            const cycle = value === '' ? '' : Math.min(60000, Math.max(250, Math.trunc(Number(value)) || 250));
+            this.setLineField(index, 'gradientCycleMs', cycle);
+        },
+        selectedLinePixel(index) {
+            const selected = this.linePixelIndices[index];
+            const options = this.linePixelOptions[index];
+            return options.some(option => option.value === selected) ? selected : options[0].value;
+        },
+        linePixelColor(index) {
+            const { pixelColors } = this.lines[index];
+            const color = Array.isArray(pixelColors) ? pixelColors[this.selectedLinePixel(index)] : null;
+            return this.validHex(color) ? color : null;
+        },
+        setLinePixelColor(index, color) {
+            const line = this.lines[index];
+            const colors = Array.isArray(line.pixelColors) ? line.pixelColors.slice(0, 64) : [];
+            const pixel = this.selectedLinePixel(index);
+            while (colors.length <= pixel) colors.push(null);
+            colors[pixel] = color;
+            while (colors.length && colors[colors.length - 1] === null) colors.pop();
+            this.setLineField(index, 'pixelColors', colors.length ? colors : '');
         },
         setCustomTextColor(color) {
             if (this.validHex(color) && color.toLowerCase() !== this.pickerColor.toLowerCase()) {
@@ -853,7 +933,7 @@ export default {
         },
         syncColorCycleVisibility() {
             this.stopColorCycle();
-            if (document.hidden || !this.colorCycleDuration) return;
+            if (document.hidden || (!this.colorCycleDuration && !this.hasLineCycles)) return;
             this.colorCycleStart = performance.now();
             this.colorCycleTimer = setInterval(this.drawPreview, 60);
         },
@@ -871,7 +951,7 @@ export default {
             const elapsed = this.colorCycleStart === null ? 0 : performance.now() - this.colorCycleStart;
             const phase = this.colorCycleDuration ? Math.floor((elapsed % this.colorCycleDuration) * 256 / this.colorCycleDuration) : 0;
             const pixels = clockOnly ? renderScreen({ text: sample }, layoutText(sample))
-                : renderScreen(this.screen, this.textLayout, this.scrollX, this.previewFrame, phase);
+                : renderScreen(this.screen, this.textLayout, this.scrollX, this.previewFrame, phase, elapsed);
             this.previewPixels = Array.from(pixels, previewHex);
         },
     },

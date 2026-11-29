@@ -84,11 +84,6 @@ function hexChannels(value) {
     return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 }
 
-function textPixel(value, fallback) {
-    const channels = hexChannels(value);
-    return channels ? rgb565(...channels) : fallback;
-}
-
 export function textColorCycleDuration(text) {
     const duration = text.gradientCycleMs;
     return Number.isInteger(duration) && duration >= 250 && duration <= 60000 &&
@@ -113,27 +108,74 @@ function previewTextColors(text, dots, phase) {
         }
     }
     const length = supportedCharacters(text.textString).length;
-    const solid = rgb565(...base);
+    const colorAt = colorEffect(base, end, rainbow === true, moving, phase);
     return (column, y, index) => {
         const override = Array.isArray(characterColors) && index < 64 ? hexChannels(characterColors[index]) : null;
         if (override) return rgb565(...override);
+        const span = dx || dy ? last - first : length - 1;
+        const distance = dx || dy ? column * dx + y * dy - first : index;
+        return colorAt(distance, span);
+    };
+}
+
+function colorEffect(base, end, rainbow, moving, phase) {
+    const solid = rgb565(...base);
+    return (distance, span) => {
         if (!end && !rainbow) return solid;
-        const progress = dx || dy ? (column * dx + y * dy - first) / Math.max(1, last - first)
-            : index / Math.max(1, length - (rainbow ? 0 : 1));
-        const span = last - first;
         if (!rainbow) {
-            const position = moving ? Math.floor(255 * progress * span / (span + 1)) : 0;
+            const position = Math.floor(255 * distance / Math.max(1, span + Number(moving)));
             const shifted = (position - phase) & 255;
-            const amount = moving ? Math.min(shifted, 255 - shifted) * 2 / 255 : progress;
+            const amount = (moving ? Math.min(shifted, 255 - shifted) * 2 : position) / 255;
             return rgb565(...base.map((channel, offset) => Math.round(channel + (end[offset] - channel) * amount)));
         }
-        // FastLED's rainbow palette differs from browser HSV. Keep the same phase and direction.
-        const hue = (progress * (dx || dy ? span / (span + 1) : 1) - phase / 256 + 1) % 1 * 6;
+        // FastLED's rainbow palette differs from browser HSV.
+        const hue = ((Math.floor(256 * distance / (span + 1)) - phase) & 255) / 256 * 6;
         const channel = (offset) => {
             const position = (offset + hue) % 6;
             return Math.round(255 * (1 - Math.max(0, Math.min(position, 4 - position, 1))));
         };
         return rgb565(channel(5), channel(3), channel(1));
+    };
+}
+
+export function linePixels(line) {
+    if (!isLine(line)) return [];
+    let { x, y, x2, y2 } = line.position;
+    const steep = Math.abs(y2 - y) > Math.abs(x2 - x);
+    if (steep) [x, y, x2, y2] = [y, x, y2, x2];
+    const reverse = x > x2;
+    if (reverse) [x, y, x2, y2] = [x2, y2, x, y];
+    const length = x2 - x;
+    const rise = Math.abs(y2 - y);
+    const step = y < y2 ? 1 : -1;
+    const dots = [];
+    // Rasterize only the visible portion, keeping indices anchored to the start.
+    for (let column = Math.max(0, x); column <= Math.min(steep ? 7 : 31, x2); column++) {
+        const distance = column - x;
+        const count = length ? Math.floor((distance * rise + length - 1 - Math.floor(length / 2)) / length) : 0;
+        const row = y + step * count;
+        if (row < 0 || row >= (steep ? 32 : 8)) continue;
+        dots.push([steep ? row : column, steep ? column : row, reverse ? length - distance : distance]);
+    }
+    return reverse ? dots.reverse() : dots;
+}
+
+function previewLineColors(line, elapsed, animate) {
+    const { x, y, x2, y2 } = line.position;
+    const { r = 0, g = 0, b = 0 } = line.color || {};
+    const duration = animate ? textColorCycleDuration(line) : 0;
+    const phase = duration ? Math.floor((elapsed % duration) * 256 / duration) : 0;
+    const colorAt = colorEffect(hexChannels(line.hexColor) || [r, g, b], hexChannels(line.gradientEnd),
+        line.rainbow === true, Boolean(duration), phase);
+    const direction = Object.prototype.hasOwnProperty.call(axes, line.gradientDirection) ? axes[line.gradientDirection] : null;
+    const first = direction ? x * direction[0] + y * direction[1] : 0;
+    const last = direction ? x2 * direction[0] + y2 * direction[1] : Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
+    const span = Math.abs(last - first);
+    return (column, row, index) => {
+        const override = Array.isArray(line.pixelColors) && index < 64 ? hexChannels(line.pixelColors[index]) : null;
+        if (override) return rgb565(...override);
+        const distance = direction ? column * direction[0] + row * direction[1] - Math.min(first, last) : index;
+        return colorAt(Math.max(0, Math.min(distance, span)), span);
     };
 }
 
@@ -145,7 +187,7 @@ export function previewHex(pixel) {
     return rgb.toString(16).padStart(6, '0');
 }
 
-export function renderScreen(screen, layout, scrollX = null, frame = 0, phase = 0) {
+export function renderScreen(screen, layout, scrollX = null, frame = 0, phase = 0, elapsed = 0) {
     const pixels = new Uint16Array(32 * 8);
     const plot = (x, y, pixel) => {
         if (x >= 0 && x < 32 && y >= 0 && y < 8) pixels[y * 32 + x] = pixel;
@@ -164,26 +206,12 @@ export function renderScreen(screen, layout, scrollX = null, frame = 0, phase = 
         images.push({ ...animation, size: animationSize(animation), data: animation.data[frame] });
     }
     if (scrollX === null) {
+        let movingLines = 0;
         for (const line of lines) {
             if (!isLine(line)) continue;
-            const { r = 0, g = 0, b = 0 } = line.color || {};
-            const pixel = textPixel(line.hexColor, rgb565(r, g, b));
-            let { x, y, x2, y2 } = line.position;
-            // Adafruit GFX walks along the dominant axis, from low to high.
-            const steep = Math.abs(y2 - y) > Math.abs(x2 - x);
-            if (steep) [x, y, x2, y2] = [y, x, y2, x2];
-            if (x > x2) [x, y, x2, y2] = [x2, y2, x, y];
-            const dx = x2 - x;
-            const dy = Math.abs(y2 - y);
-            const step = y < y2 ? 1 : -1;
-            const initialError = Math.floor(dx / 2);
-            // Evaluate only columns or rows inside the display.
-            for (let column = Math.max(0, x); column <= Math.min(steep ? 7 : 31, x2); column++) {
-                const count = dx ? Math.floor(((column - x) * dy + dx - 1 - initialError) / dx) : 0;
-                const row = y + step * count;
-                if (steep) plot(row, column, pixel);
-                else plot(column, row, pixel);
-            }
+            const animated = textColorCycleDuration(line) && ++movingLines <= 32;
+            const lineColor = previewLineColors(line, elapsed, animated);
+            for (const [x, y, index] of linePixels(line)) plot(x, y, lineColor(x, y, index));
         }
         images.forEach(bitmap);
     }
