@@ -9,6 +9,8 @@ export default {
             type: Object,
             required: true,
         },
+        flush: { type: Boolean, default: false },
+        pixelGrid: { type: Boolean, default: false },
         height: {
             type: String,
             required: false,
@@ -23,6 +25,7 @@ export default {
         this.frames = null;
         this.frameIndex = 0;
         this.animationTimer = null;
+        this.animationStarted = null;
         this.isVisible = false;
         document.addEventListener('visibilitychange', this.updateAnimation);
 
@@ -64,11 +67,15 @@ export default {
                 this.stopAnimation();
                 this.frames = null;
                 this.frameIndex = 0;
+                this.animationStarted = null;
                 if (this.isVisible) {
                     this.prepareFrames();
                     this.updateAnimation();
                 }
             },
+        },
+        pixelGrid() {
+            this.redraw();
         },
         width() {
             this.$nextTick(this.redraw);
@@ -79,6 +86,10 @@ export default {
     },
     methods: {
         prepareFrames() {
+            if (this.bmp.renderPixels) {
+                if (this.animationStarted === null) this.redraw();
+                return;
+            }
             if (this.frames) return;
             let bmpArrayString = this.bmp.rgB565Array;
             if (bmpArrayString.endsWith(',')) {
@@ -95,15 +106,23 @@ export default {
         },
         updateAnimation() {
             this.stopAnimation();
-            if (!this.isVisible || document.hidden || !this.frames || this.frames.length <= 1) return;
+            if (!this.isVisible || document.hidden) return;
+            if (this.bmp.renderPixels) {
+                if (this.animationStarted === null) this.animationStarted = performance.now();
+                this.animationTimer = setInterval(this.redraw, 60);
+                return;
+            }
+            if (!this.frames || this.frames.length <= 1) return;
             this.animationTimer = setInterval(() => {
                 this.frameIndex = (this.frameIndex + 1) % this.frames.length;
                 this.redraw();
             }, 250);
         },
         redraw() {
-            if (!this.frames || !this.frames.length) return;
-            const bmp = this.frames[this.frameIndex];
+            const { renderPixels } = this.bmp;
+            const elapsed = this.animationStarted === null ? 0 : performance.now() - this.animationStarted;
+            const bmp = renderPixels ? renderPixels(elapsed) : this.frames?.[this.frameIndex];
+            if (!bmp) return;
             const canvas = this.$el;
             const ctx = canvas.getContext('2d');
             const sizeX = this.bmp.sizeX;
@@ -111,13 +130,19 @@ export default {
             const size = canvas.width / sizeX;
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const height = sizeX == 8 ? sizeY : sizeY + 6;
+            const pixelSize = this.pixelGrid ? Math.max(0, size - 1) : size;
+            if (this.pixelGrid) {
+                ctx.fillStyle = '#222';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            const top = this.flush || sizeX == 8 ? 0 : 6;
+            const height = top + sizeY;
             let i = 0;
-            for (let y = sizeX == 8 ? 0 : 6; y < height; y++) {
+            for (let y = top; y < height; y++) {
                 for (let x = 0; x < sizeX; x++) {
                     const rgb = RGB565IntToRGB(bmp[i++]);
                     ctx.fillStyle = RGBToHEX(rgb[0], rgb[1], rgb[2]);
-                    ctx.fillRect(x * size, y * size, size, size);
+                    ctx.fillRect(x * size, y * size, pixelSize, pixelSize);
                 }
             }
         },

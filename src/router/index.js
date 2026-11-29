@@ -6,6 +6,7 @@ import SensorsButtons from '../views/SensorsButtons.vue'
 import TestArea from '../views/TestArea.vue'
 import Statistics from '../views/Statistics.vue'
 import Update from '../views/Update.vue'
+import FlowGallery from '../views/FlowGallery.vue'
 import Gallery from '../views/Gallery.vue'
 import Creator from '../views/Creator.vue'
 import JsonDesigner from '../views/JsonDesigner.vue'
@@ -46,6 +47,11 @@ const routes = [{
     path: '/gallery',
     name: 'Gallery',
     component: Gallery
+},
+{
+    path: '/flows',
+    name: 'FlowGallery',
+    component: FlowGallery
 },
 {
     path: '/creator',

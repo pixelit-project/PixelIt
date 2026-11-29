@@ -123,6 +123,11 @@ export default new Vuex.Store({
                 icon: 'mdi-image-outline',
                 page: '/gallery',
             },
+            {
+                title: 'Flow Gallery (Beta)',
+                icon: 'mdi-sitemap-outline',
+                page: '/flows',
+            },
             // {
             //     title: 'Pixel Creator',
             //     icon: 'mdi-pencil-box-outline',

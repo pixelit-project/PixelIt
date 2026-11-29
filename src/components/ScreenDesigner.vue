@@ -517,6 +517,10 @@ export default {
         },
     },
     mounted() {
+        if (typeof this.$route.params.flowImport === 'string') {
+            this.importSource = this.$route.params.flowImport;
+            this.importOpen = true;
+        }
         document.addEventListener('visibilitychange', this.syncPreviewVisibility);
         this.restartAnimation();
         this.restartScrollPreview();

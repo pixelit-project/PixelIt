@@ -136,6 +136,7 @@
 import actionFeedback from '../mixins/actionFeedback';
 import { galleryDeviceLimits, galleryMetadata, galleryCompatibility, buildGalleryCommand } from '../utils/galleryCompatibility';
 import { notify } from '../utils/feedback';
+import { loadGalleryCatalog } from '../utils/galleryCatalog';
 import { copyToClipboard } from '../utils/clipboard';
 import BmpCanvas from '../components/BmpCanvas';
 import BmpDialog from '../components/BmpDialog';
@@ -145,7 +146,6 @@ import GalleryViewportItem from '../components/GalleryViewportItem';
 const galleryNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const BATCH_SIZE = 24;
 const GALLERY_FILTERS_KEY = 'pixelit-gallery-filters-v1';
-let pendingBMPsRequest = null;
 export default {
     mixins: [actionFeedback],
     feedbackActions: { sendBitmap: 'Bitmap sent to PixelIt.' },
@@ -320,7 +320,7 @@ export default {
             this.isLoading = true;
             this.loadError = false;
             try {
-                this.$store.state.bmpsFromAPI = await getBMPsFromAPI(this.$apiServerBaseURL);
+                await loadGalleryCatalog(this.$store, this.$apiServerBaseURL);
                 this.validateSizeFilter();
             } catch (error) {
                 console.error('Could not load gallery', error);
@@ -451,22 +451,9 @@ async function requestRatings(baseURL, uuid, vote) {
     return response.json();
 }
 
-function getBMPsFromAPI(baseURL) {
-    if (!pendingBMPsRequest) {
-        pendingBMPsRequest = fetch(`${baseURL.replace(/\/$/, '')}/GetBMPAll`)
-            .then((response) => {
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                return response.json();
-            })
-            // Gallery records are read-only. Avoid observing every bitmap field in Vue.
-            .then((bmps) => Object.freeze(bmps.map((bmp) => Object.freeze(bmp))))
-            .finally(() => {
-                pendingBMPsRequest = null;
-            });
-    }
-    return pendingBMPsRequest;
-}
 </script>
+
+<style scoped src="../styles/gallery-card-controls.css"></style>
 
 <style scoped>
 .gallery {
@@ -552,118 +539,6 @@ function getBMPsFromAPI(baseURL) {
     max-height: 150px;
     object-fit: contain;
     image-rendering: pixelated;
-}
-.gallery-summary {
-    text-align: center;
-    font-size: 12px;
-    opacity: .65;
-    margin: 0;
-}
-.gallery-rating-stars {
-    display: flex;
-    justify-content: center;
-    gap: 4px;
-    align-items: center;
-    color: #9d6500;
-}
-.gallery-card.theme--dark .gallery-rating-stars {
-    color: #ffc44d;
-}
-.gallery-rating-star {
-    display: grid;
-}
-.gallery-rating-stars ::v-deep .gallery-community-icon.v-icon {
-    grid-area: 1 / 1;
-    color: inherit !important;
-    font-size: 16px;
-}
-.gallery-rating-editor {
-    display: flex;
-    justify-content: center;
-}
-.gallery-rating-editor .v-btn {
-    width: 18px;
-    height: 28px;
-}
-.gallery-rating-controls {
-    text-align: center;
-}
-.gallery-rate-button.v-btn {
-    min-width: 0;
-    height: 28px;
-    padding: 0 2px;
-    text-transform: none;
-    letter-spacing: normal;
-}
-.gallery-rating-hint {
-    margin-top: 4px;
-    text-align: center;
-    font-size: 12px;
-    line-height: 1.3;
-}
-.gallery-footer {
-    margin: auto -16px 0;
-    padding-top: 4px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-}
-@media (max-width: 599px) {
-    .gallery-footer { margin-left: -8px; margin-right: -8px; }
-}
-@container gallery-card (max-width: 160px) {
-    .gallery-footer {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        row-gap: 4px;
-    }
-    .gallery-copy.v-btn {
-        grid-column: 1;
-        grid-row: 1;
-    }
-    .gallery-actions {
-        grid-column: 2;
-        grid-row: 1;
-    }
-    .gallery-report {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        justify-self: center;
-    }
-}
-.gallery-copy.v-btn {
-    justify-self: start;
-    text-transform: none;
-    font-size: 11px;
-    opacity: .65;
-    min-width: 0;
-    padding: 0 6px;
-}
-.gallery-actions {
-    justify-self: end;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.gallery-actions ::v-deep .v-btn {
-    float: none !important;
-    width: 28px;
-    height: 32px;
-}
-.gallery-footer ::v-deep .gallery-report-button {
-    width: auto;
-    min-width: 0;
-    height: 26px;
-    padding: 0 6px;
-    margin: 0 3px;
-    font-size: 10px;
-    text-transform: none;
-    letter-spacing: normal;
-    color: #37759f;
-    border-color: rgba(65, 135, 185, .35);
-    background: rgba(65, 135, 185, .06);
-}
-.theme--dark .gallery-footer ::v-deep .gallery-report-button {
-    color: #87b1ce;
 }
 .gallery-compatibility {
     text-align: center;

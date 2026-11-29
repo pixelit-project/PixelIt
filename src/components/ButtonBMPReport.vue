@@ -1,16 +1,16 @@
 <template>
     <v-dialog v-model="dialog" :persistent="submitting" max-width="480">
         <template v-slot:activator="{ on, attrs }">
-            <v-btn small outlined :color="compact ? undefined : 'primary'" :class="compact ? 'gallery-report-button' : 'mt-3 mb-2'" v-bind="attrs" v-on="on" :disabled="!validIconId || $demoMode" title="Report icon" aria-label="Report icon">
+            <v-btn small outlined :color="compact ? undefined : 'primary'" :class="compact ? 'gallery-report-button' : 'mt-3 mb-2'" v-bind="attrs" v-on="on" :disabled="!validIconId || $demoMode" :title="reportTitle" :aria-label="reportTitle">
                 <v-icon v-if="!compact" left small>mdi-flag-outline</v-icon>
                 Report
             </v-btn>
         </template>
         <v-card>
-            <v-card-title>Report icon</v-card-title>
+            <v-card-title>{{ reportTitle }}</v-card-title>
             <v-card-text>
                 <p class="font-weight-medium">{{ bmp.name }} · #{{ bmp.id }}</p>
-                <p>A moderator will review your report. Reporting does not delete the icon.</p>
+                <p>A moderator will review your report. Reporting does not delete the {{ flow ? 'flow' : 'icon' }}.</p>
                 <v-select
                     attach
                     v-model="reasonType"
@@ -23,7 +23,7 @@
                     ref="reasonInput"
                     v-model="reason"
                     :label="reasonType === 'other' ? 'Additional details (required)' : 'Additional details (optional)'"
-                    :placeholder="reasonType === 'duplicate' ? 'If known, include the ID of the other icon.' : 'Add details to help the moderator.'"
+                    :placeholder="reasonType === 'duplicate' ? 'If known, include the ID of the other entry.' : 'Add details to help the moderator.'"
                     outlined
                     rows="4"
                     :counter="maximumReasonLength"
@@ -56,6 +56,7 @@ const REPORT_REASONS = [
 
 export default {
     props: {
+        flow: { type: Boolean, default: false },
         compact: { type: Boolean, default: false },
         bmp: { type: Object, required: true },
     },
@@ -64,19 +65,25 @@ export default {
             dialog: false,
             reason: '',
             reasonType: null,
-            reportReasons: REPORT_REASONS,
             errorMessage: '',
             submitting: false,
             requestController: null,
         };
     },
     computed: {
+        reportReasons() {
+            return this.flow ? REPORT_REASONS.map(reason => reason.value === 'duplicate'
+                ? { ...reason, text: 'Duplicate flow' } : reason) : REPORT_REASONS;
+        },
+        reportTitle() {
+            return this.flow ? 'Report flow' : 'Report icon';
+        },
         validIconId() {
             const iconId = Number(this.bmp.id);
             return Number.isSafeInteger(iconId) && iconId > 0;
         },
         selectedReason() {
-            return REPORT_REASONS.find(reason => reason.value === this.reasonType);
+            return this.reportReasons.find(reason => reason.value === this.reasonType);
         },
         maximumReasonLength() {
             return MAXIMUM_REASON_LENGTH - (this.selectedReason ? this.selectedReason.text.length + 2 : 0);
@@ -141,13 +148,14 @@ export default {
             this.requestController = controller;
             try {
                 const baseURL = this.$apiServerBaseURL.replace(/\/$/, '');
-                const response = await fetch(`${baseURL}/reports`, {
+                const endpoint = this.flow ? `/flows/${Number(this.bmp.id)}/report` : '/reports';
+                const response = await fetch(baseURL + endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Client: this.$client },
                     body: JSON.stringify({ iconId: Number(this.bmp.id), reason: this.formattedReason }),
                     signal: controller.signal,
                 });
-                if (response.status !== 202) {
+                if (response.status !== (this.flow ? 204 : 202)) {
                     const messages = {
                         400: 'The report is invalid. Please check your reason.',
                         404: 'The icon was not found or reporting is unavailable. Refresh the gallery and try again.',
@@ -159,7 +167,7 @@ export default {
                 if (!this._isBeingDestroyed && !this._isDestroyed) {
                     this.dialog = false;
                     this.reason = '';
-                    notify('Report received. A moderator will review the icon.', 'success');
+                    notify(`Report received. A moderator will review the ${this.flow ? 'flow' : 'icon'}.`, 'success');
                 }
             } catch (error) {
                 if (!controller.signal.aborted && !this._isBeingDestroyed && !this._isDestroyed) {

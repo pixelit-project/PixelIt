@@ -204,3 +204,25 @@ Wake behavior is unchanged. Requires the matching firmware with the persisted
 Boolean `sleepScreenAktiv` setting; deploy the WebUI bundle with that firmware.
 The switch uses the existing configuration save and adds no polling or requests.
 Document the setting in external PixelIt.Docs with the stable firmware release.
+
+## Flow Gallery
+
+Open **Flow Gallery** from the navigation to browse and export reusable screens
+and manual PixelIt text alerts. A matching PixelIt.API provides the catalogue,
+votes and moderation. Connect a PixelIt to check compatibility, vote or send a
+screen. Use **Contribute a flow** to submit the current JSON Designer draft,
+a supported JSON or YAML file, or paste the configuration from the clipboard
+using the default source. Universal and native flows are published after validation.
+
+The **JSON** export is the screen payload for HTTP `POST /api/screen` or the
+MQTT topic `<MasterTopic>/setScreen`. The separate **Open a copy in JSON Designer**
+action keeps the configured hold for editing. Node-RED and Home Assistant flow
+exports also keep the alert duration. Import the flow in Node-RED, or paste the
+Home Assistant export into an action's YAML editor and select a PixelIt light. For a native Node-RED text alert, the exported Core node starts without
+an IP address or UUID. The configured default Inject text is used in exports
+to JSON Designer and Home Assistant.
+
+Native Home Assistant flows are exported as YAML. Paste the full time automation into Home Assistant's automation editor and
+replace `light.pixelit` with your own display. Contributions must include
+top-level triggers and actions when submitting an automation. A standalone
+`pixelit.set_screen` action can also be submitted and imported as an action.
