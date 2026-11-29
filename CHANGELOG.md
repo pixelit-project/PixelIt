@@ -10,6 +10,7 @@
 -   (o0shojo0o) Keep multiple static bitmaps visible during scrolling text.
 -   (o0shojo0o) Build screens with visual blocks and highlighted JSON in the new JSON Designer page.
 -   (o0shojo0o) Add clock, lines, animation and text effects to the JSON Designer.
+-   (o0shojo0o) Make blocks easier to distinguish in the JSON Designer.
 -   (o0shojo0o) Load Gallery artwork by ID and restore JSON Designer drafts after reload.
 -   (o0shojo0o) Add directional gradients, rainbow text and per-character colors to the screen API^.
 -   (o0shojo0o) Add optional motion to text gradients and rainbows.
