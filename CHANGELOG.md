@@ -2,22 +2,23 @@
 
 ### Unreleased
 
--   (o0shojo0o) Load device details sooner when opening the WebUI on ESP32.
--   (o0shojo0o) Keep ESP32 responsive when opening the WebUI over a slow connection.
--   (o0shojo0o) Install firmware updates directly from the WebUI.
--   (jekader) Add ESP32-C3 target.
--   (o0shojo0o) Recognize ESP32-C3 firmware in WebUI downloads and OTA updates.
--   (o0shojo0o) Keep multiple static bitmaps visible during scrolling text.
--   (o0shojo0o) Build screens with visual blocks and highlighted JSON in the new JSON Designer page.
--   (o0shojo0o) Add clock, lines, animation and text effects to the JSON Designer.
--   (o0shojo0o) Make blocks easier to distinguish in the JSON Designer.
--   (o0shojo0o) Load Gallery artwork by ID and restore JSON Designer drafts after reload.
--   (o0shojo0o) Add directional gradients, rainbow text and per-character colors to the screen API^.
--   (o0shojo0o) Add optional motion to text gradients and rainbows.
--   (o0shojo0o) Add gradients, rainbows, color cycles and individual LED colors to lines in the JSON Designer.
--   (o0shojo0o) Fix visible pixel sparkle on the Ulanzi TC001.
+-   (o0shojo0o) Add the Flow Gallery (beta).
+-   (o0shojo0o) Show ESP32 device details sooner.
+-   (o0shojo0o) Keep ESP32 responsive when opening the WebUI on slow connections.
+-   (o0shojo0o) Install firmware updates from the WebUI.
+-   (jekader) Add ESP32-C3 support.
+-   (o0shojo0o) Support ESP32-C3 downloads and updates in the WebUI.
+-   (o0shojo0o) Keep multiple bitmaps visible while text scrolls.
+-   (o0shojo0o) Build screens visually in the JSON Designer.
+-   (o0shojo0o) Add clocks, lines, animations and text effects to the JSON Designer.
+-   (o0shojo0o) Make JSON Designer blocks easier to distinguish.
+-   (o0shojo0o) Load artwork by Gallery ID and recover drafts after reload.
+-   (o0shojo0o) Add text gradients, rainbows and per-character colors to the screen API.
+-   (o0shojo0o) Animate text gradients and rainbows.
+-   (o0shojo0o) Add line color effects and individual LED colors in the JSON Designer.
+-   (o0shojo0o) Fix pixel sparkle on the Ulanzi TC001.
 -   (o0shojo0o) Hide empty bullets in the WebUI release notes.
--   (o0shojo0o) Prompt users to reload when the WebUI changes after reconnecting.
+-   (o0shojo0o) Prompt for a reload when reconnecting to a changed WebUI.
 
 
 ### 3.1.0 (2026-11-23)
