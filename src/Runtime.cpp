@@ -566,7 +566,7 @@ void loop()
         CancelScreenTransition();
         forceClock = false;
         scrollTextAktivLoop = false;
-        StopTextColorAnimation();
+        StopScreenColorAnimations();
         animateBMPAktivLoop = false;
 
         const bool transitionPrepared = PrepareClockTransition(clockAutoFallbackAnimation);
@@ -717,7 +717,7 @@ void ServiceDisplayFrames()
     }
     else
     {
-        ServiceTextColorAnimation(millis());
+        ServiceScreenColorAnimations(millis());
     }
 }
 

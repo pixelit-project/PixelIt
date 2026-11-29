@@ -10,18 +10,22 @@ namespace
 {
 constexpr unsigned maxCharacterColors = 64;
 
-struct TextColors
+struct ColorEffect
 {
     CRGB base;
     CRGB gradientEnd;
     bool gradient = false;
     bool rainbow = false;
-    uint16_t overrides[maxCharacterColors];
-    uint64_t overrideMask = 0;
     int8_t xAxis = 0, yAxis = 0;
+    uint16_t cycleMs = 0;
+};
+
+struct TextColors : ColorEffect
+{
     int16_t boundsX = 0, boundsY = 0;
     uint16_t boundsWidth = 0, boundsHeight = 0;
-    uint16_t cycleMs = 0;
+    uint16_t overrides[maxCharacterColors];
+    uint64_t overrideMask = 0;
 
     bool active() const { return gradient || rainbow || overrideMask; }
 };
@@ -55,7 +59,7 @@ bool ParseTextHex(const char *hex, CRGB &color)
     return true;
 }
 
-void ReadTextColors(TextColors &colors, const JsonObject &options, unsigned length)
+void ReadColorEffect(ColorEffect &colors, const JsonObject &options)
 {
     const JsonVariant rainbow = options["rainbow"];
     colors.rainbow = rainbow.is<bool>() && rainbow.as<bool>();
@@ -88,12 +92,15 @@ void ReadTextColors(TextColors &colors, const JsonObject &options, unsigned leng
     {
         const unsigned long duration = cycle.as<unsigned long>();
         if (duration >= 250 && duration <= 60000)
-        {
             colors.cycleMs = duration;
-            if (!colors.xAxis && !colors.yAxis)
-                colors.xAxis = 1;
-        }
     }
+}
+
+void ReadTextColors(TextColors &colors, const JsonObject &options, unsigned length)
+{
+    ReadColorEffect(colors, options);
+    if (colors.cycleMs && !colors.xAxis && !colors.yAxis)
+        colors.xAxis = 1;
     const JsonArray &overrides = options["characterColors"].as<JsonArray>();
     unsigned index = 0;
     for (JsonVariant value : overrides)
@@ -116,6 +123,21 @@ uint8_t MovingColorAmount(uint8_t position, uint8_t phase)
     return shifted < 128 ? shifted * 2 : (255 - shifted) * 2;
 }
 
+uint16_t PositionedColor(const ColorEffect &colors, int32_t distance, int32_t span, uint8_t phase)
+{
+    const uint32_t clamped = std::max<int32_t>(0, std::min(distance, span));
+    CRGB color = colors.base;
+    if (colors.rainbow)
+        hsv2rgb_rainbow(CHSV(static_cast<uint8_t>(256 * clamped / (span + 1) - phase), 255, 255), color);
+    else if (colors.gradient && (span || colors.cycleMs))
+    {
+        const uint8_t position = span ? 255 * clamped / (span + (colors.cycleMs != 0)) : 0;
+        const uint8_t amount = colors.cycleMs ? MovingColorAmount(position, phase) : position;
+        color = blend(colors.base, colors.gradientEnd, amount);
+    }
+    return matrix->Color(color.r, color.g, color.b);
+}
+
 void PrintDirectionalText(const String &text, const TextColors &colors, uint8_t phase)
 {
     // Project the current text bounds and the visible matrix onto the same axis.
@@ -136,17 +158,7 @@ void PrintDirectionalText(const String &text, const TextColors &colors, uint8_t 
     for (int i = 0; i <= screenSpan; ++i)
     {
         const int distance = screenStart + i - textStart;
-        const int clamped = distance < 0 ? 0 : (distance > span ? span : distance);
-        CRGB color = colors.base;
-        if (colors.rainbow)
-            hsv2rgb_rainbow(CHSV(static_cast<uint8_t>(256L * clamped / (span + 1) - phase), 255, 255), color);
-        else if (span || colors.cycleMs)
-        {
-            const uint8_t position = span ? 255L * clamped / (span + (colors.cycleMs != 0)) : 0;
-            const uint8_t amount = colors.cycleMs ? MovingColorAmount(position, phase) : position;
-            color = blend(colors.base, colors.gradientEnd, amount);
-        }
-        palette[i] = matrix->Color(color.r, color.g, color.b);
+        palette[i] = PositionedColor(colors, distance, span, phase);
     }
 
     for (unsigned i = 0; i < text.length(); ++i)
@@ -213,6 +225,55 @@ void PrintText(const String &text, const TextColors &colors, uint8_t phase = 0)
 namespace
 {
 constexpr uint32_t colorFrameIntervalMs = 60;
+
+struct MovingBar
+{
+    ColorEffect colors;
+    int32_t start;
+    int32_t span;
+};
+
+// Match the Screen Designer's line limit. Additional lines keep their static colors.
+MovingBar movingBars[32];
+uint8_t barOwners[MATRIX_WIDTH * MATRIX_HEIGHT];
+uint8_t movingBarCount;
+uint32_t barPhaseStart, barFrameLast;
+bool captureBarPixels;
+
+constexpr int32_t BarPoint(int32_t x, int32_t y, const ColorEffect &colors)
+{
+    return x * colors.xAxis + y * colors.yAxis;
+}
+
+bool RedrawMovingBars(uint32_t now)
+{
+    if (!movingBarCount || clockAktiv || scrollTextAktivLoop || now - barFrameLast < colorFrameIntervalMs)
+        return false;
+
+    uint8_t phases[sizeof(movingBars) / sizeof(movingBars[0])];
+    for (uint8_t i = 0; i < movingBarCount; ++i)
+    {
+        const uint16_t cycle = movingBars[i].colors.cycleMs;
+        phases[i] = ((now - barPhaseStart) % cycle) * 256 / cycle;
+    }
+    barFrameLast = now;
+    bool painted = false;
+    for (int y = 0; y < MATRIX_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MATRIX_WIDTH; ++x)
+        {
+            const uint8_t owner = barOwners[y * MATRIX_WIDTH + x];
+            if (!owner)
+                continue;
+            const MovingBar &bar = movingBars[owner - 1];
+            matrix->drawPixel(x, y, PositionedColor(bar.colors, BarPoint(x, y, bar.colors) - bar.start,
+                                                     bar.span, phases[owner - 1]));
+            painted = true;
+        }
+    }
+    return painted;
+}
+
 uint32_t colorPhaseStart, colorFrameLast;
 int16_t animatedTextX, animatedTextY;
 const GFXfont *animatedTextFont;
@@ -243,6 +304,98 @@ bool RedrawAnimatedText(uint32_t now)
     return true;
 }
 } // namespace
+
+void DrawScreenBar(const JsonObject &options)
+{
+    const auto position = options["position"];
+    int32_t x = position["x"].as<int16_t>(), y = position["y"].as<int16_t>();
+    int32_t x2 = position["x2"].as<int16_t>(), y2 = position["y2"].as<int16_t>();
+    ColorEffect colors{};
+    if (const char *hex = options["hexColor"].as<const char *>())
+        HEXtoRGB(hex, colors.base.r, colors.base.g, colors.base.b);
+    else
+        colors.base = CRGB(options["color"]["r"].as<uint8_t>(), options["color"]["g"].as<uint8_t>(),
+                           options["color"]["b"].as<uint8_t>());
+    ReadColorEffect(colors, options);
+    const JsonArray &overrides = options["pixelColors"].as<JsonArray>();
+
+    const bool steep = abs(y2 - y) > abs(x2 - x);
+    const bool reverse = steep ? y > y2 : x > x2;
+    if (!colors.xAxis && !colors.yAxis)
+    {
+        colors.xAxis = steep ? 0 : (reverse ? -1 : 1);
+        colors.yAxis = steep ? (reverse ? -1 : 1) : 0;
+    }
+
+    // Project the endpoints. With opposite diagonal axes the projection can
+    // be constant; individual rasterized pixels may deviate by one step.
+    const int32_t first = BarPoint(x, y, colors);
+    const int32_t last = BarPoint(x2, y2, colors);
+    const int32_t start = std::min(first, last);
+    const int32_t span = abs(last - first);
+
+    uint8_t owner = 0;
+    if (colors.cycleMs && movingBarCount < sizeof(movingBars) / sizeof(movingBars[0]))
+    {
+        if (!movingBarCount)
+        {
+            memset(barOwners, 0, sizeof(barOwners));
+            matrix->setBarCoverage(barOwners);
+            captureBarPixels = true;
+            barPhaseStart = barFrameLast = millis();
+        }
+        movingBars[movingBarCount++] = {colors, start, span};
+        owner = movingBarCount;
+    }
+    else
+    {
+        colors.cycleMs = 0;
+    }
+
+    // Use the GFX line rasterization while skipping off-screen rows/columns.
+    if (steep)
+    {
+        std::swap(x, y);
+        std::swap(x2, y2);
+    }
+    if (reverse)
+    {
+        std::swap(x, x2);
+        std::swap(y, y2);
+    }
+    const uint32_t length = x2 - x;
+    const uint32_t rise = abs(y2 - y);
+    const int step = y < y2 ? 1 : -1;
+    const int limit = steep ? MATRIX_HEIGHT : MATRIX_WIDTH;
+    for (int32_t column = std::max<int32_t>(0, x); column < limit && column <= x2; ++column)
+    {
+        const uint32_t distance = column - x;
+        const int32_t offset = length ? (distance * rise + length - 1 - length / 2) / length : 0;
+        const int32_t row = y + step * offset;
+        if (row < 0 || row >= (steep ? MATRIX_WIDTH : MATRIX_HEIGHT))
+            continue;
+
+        const int px = steep ? row : column;
+        const int py = steep ? column : row;
+        const unsigned index = reverse ? length - distance : distance;
+        CRGB custom;
+        const bool overridden = index < 64 && ParseTextHex(overrides[index].as<const char *>(), custom);
+        const int32_t projection = BarPoint(px, py, colors) - start;
+        matrix->drawPixel(px, py, overridden ? matrix->Color(custom.r, custom.g, custom.b)
+                                             : PositionedColor(colors, projection, span, 0));
+        if (owner && !overridden)
+            barOwners[py * MATRIX_WIDTH + px] = owner;
+    }
+}
+
+void FinishScreenBars()
+{
+    if (captureBarPixels)
+    {
+        matrix->setBarCoverage(nullptr);
+        captureBarPixels = false;
+    }
+}
 
 void DrawTextHelper(String text, int bigFont, bool centerText, bool scrollText, bool autoScrollText, bool fadeInRequired, int colorRed, int colorGreen, int colorBlue, int posX, int posY, const JsonObject *options)
 {
@@ -386,31 +539,33 @@ void DrawTextHelper(String text, int bigFont, bool centerText, bool scrollText, 
     }
 }
 
-void StopTextColorAnimation()
+void StopScreenColorAnimations()
 {
     scrollColors.cycleMs = 0;
     animatedTextVisible = false;
+    movingBarCount = 0;
+    FinishScreenBars();
 }
 
-bool ServiceTextColorAnimation(uint32_t now)
+void ServiceScreenColorAnimations(uint32_t now)
 {
     // Bitmap playback owns its frame budget and paints the overlay on its own frames.
-    if (animateBMPAktivLoop || !scrollColors.cycleMs || now - colorFrameLast < colorFrameIntervalMs)
-        return false;
+    if (animateBMPAktivLoop)
+        return;
 
-    if (scrollTextAktivLoop && animatedTextVisible)
+    const bool barsChanged = RedrawMovingBars(now);
+    const bool textDue = scrollColors.cycleMs && now - colorFrameLast >= colorFrameIntervalMs;
+
+    if (textDue && scrollTextAktivLoop && animatedTextVisible)
     {
         // Repaint the current scrolling frame, without advancing the text.
         DrawScrollingTextFrame(animatedTextX, false);
-        return true;
+        return;
     }
 
-    if (RedrawAnimatedText(now))
-    {
+    const bool textChanged = textDue && RedrawAnimatedText(now);
+    if (barsChanged || textChanged)
         ShowScreenContentFrame();
-        return true;
-    }
-    return false;
 }
 
 namespace
@@ -513,9 +668,10 @@ void AnimateBMP(bool isShowRequired)
         }
     }
 
-    ClearBMPArea();
-
     const unsigned long frameMillis = millis();
+    if (isShowRequired)
+        RedrawMovingBars(frameMillis);
+    ClearBMPArea();
     if (animationRenderedFrames > 0 && frameMillis - animationLastRenderedMillis > animationMaxFrameGap)
         animationMaxFrameGap = frameMillis - animationLastRenderedMillis;
     animationLastRenderedMillis = frameMillis;

@@ -40,6 +40,7 @@ bool scrollTextAktivLoop, withBMP;
 #define F(text) text
 void Log(const char *, const char *) {}
 bool RedrawAnimatedText(uint32_t) { return false; }
+bool RedrawMovingBars(uint32_t) { return false; }
 bool animateBMPAktivLoop, animateBMPRubberbandingAktiv, animateBMPReverse;
 int bmpPosX=0, bmpPosY=0, bmpWidth=8, bmpHeight=8;
 std::vector<int> shown;

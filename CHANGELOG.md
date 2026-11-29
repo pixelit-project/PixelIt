@@ -14,6 +14,7 @@
 -   (o0shojo0o) Load Gallery artwork by ID and restore JSON Designer drafts after reload.
 -   (o0shojo0o) Add directional gradients, rainbow text and per-character colors to the screen API^.
 -   (o0shojo0o) Add optional motion to text gradients and rainbows.
+-   (o0shojo0o) Add gradients, rainbows, color cycles and individual LED colors to lines in the JSON Designer.
 -   (o0shojo0o) Fix visible pixel sparkle on the Ulanzi TC001.
 -   (o0shojo0o) Hide empty bullets in the WebUI release notes.
 -   (o0shojo0o) Prompt users to reload when the WebUI changes after reconnecting.

@@ -7,6 +7,8 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 source = (root / "src/Display.cpp").read_text()
 renderer = source[source.index("namespace\n{"):source.index("} // namespace") + len("} // namespace")]
+bar_state = source[source.index("constexpr uint32_t colorFrameIntervalMs"):source.index("uint32_t colorPhaseStart")]
+bar_renderer = source[source.index("void DrawScreenBar"):source.index("void DrawTextHelper")]
 matrix_header = (root / "include/TextGradientMatrix.h").read_text()
 matrix_class = matrix_header[matrix_header.index("class TextGradientMatrix"):]
 json_include = next((root / ".pio/libdeps").glob("*/ArduinoJson/src"))
@@ -14,6 +16,9 @@ json_include = next((root / ".pio/libdeps").glob("*/ArduinoJson/src"))
 stubs = r"""
 #include <ArduinoJson.h>
 #include <cassert>
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -61,15 +66,30 @@ struct FastLED_NeoMatrix {
         }
         cursorX += 2;
     }
-    virtual void writePixel(int16_t x, int16_t y, uint16_t color) {
-        if (x >= 0 && y >= 0 && x < width() && y < height())
+    uint16_t pixels[MATRIX_HEIGHT][MATRIX_WIDTH]{};
+    virtual void drawPixel(int16_t x, int16_t y, uint16_t color) {
+        if (x >= 0 && y >= 0 && x < width() && y < height()) {
             colors.push_back(color);
+            pixels[y][x] = color;
+        }
     }
+    virtual void writePixel(int16_t x, int16_t y, uint16_t color) { drawPixel(x, y, color); }
+
     void print(const String &) { ++prints; }
 };
 """
 
 matrix_instance = "TextGradientMatrix display; TextGradientMatrix *matrix = &display;\n"
+bar_stubs = r"""
+bool scrollTextAktivLoop = false, clockAktiv = false;
+uint32_t millis() { return 1000; }
+void HEXtoRGB(String hex, uint8_t &r, uint8_t &g, uint8_t &b) {
+    const auto rgb = strtoul(hex.c_str() + 1, nullptr, 16);
+    r = rgb >> 16;
+    g = rgb >> 8;
+    b = rgb;
+}
+"""
 checks = r"""
 int main() {
     DynamicJsonBuffer buffer;
@@ -180,6 +200,45 @@ int main() {
     assert(MovingColorAmount(64, 0) == MovingColorAmount(128, 64));
     assert(MovingColorAmount(1, 255) == MovingColorAmount(2, 0));
 
+    DynamicJsonBuffer bars;
+    auto &reverse = bars.parseObject(R"({
+        "hexColor":"#ff0000","gradientEnd":"#0000ff","pixelColors":[null,"#00ff00"],
+        "position":{"x":3,"y":3,"x2":0,"y2":3}
+    })");
+    DrawScreenBar(reverse);
+    assert(display.pixels[3][3] == 0xf800);
+    assert(display.pixels[3][2] == 0x07e0);
+    assert(display.pixels[3][0] == 0x001f);
+
+    auto &moving = bars.parseObject(R"({
+        "rainbow":true,"gradientCycleMs":1000,"pixelColors":["#00ff00"],
+        "position":{"x":0,"y":0,"x2":7,"y2":0}
+    })");
+    DrawScreenBar(moving);
+    display.writePixel(1, 0, 0xffff);  // A glyph covers the bar.
+    display.drawPixel(2, 0, 0);        // An opaque black bitmap pixel covers it too.
+    FinishScreenBars();
+    const auto initial = display.pixels[0][3];
+    assert(!RedrawMovingBars(1059));
+    assert(RedrawMovingBars(1500));
+    assert(display.pixels[0][0] == 0x07e0);
+    assert(display.pixels[0][1] == 0xffff);
+    assert(display.pixels[0][2] == 0);
+    assert(display.pixels[0][3] != initial);
+    clockAktiv = true;
+    assert(!RedrawMovingBars(2000));
+    clockAktiv = false;
+    scrollTextAktivLoop = true;
+    assert(!RedrawMovingBars(2000));
+
+    auto &clipped = bars.parseObject(R"({
+        "hexColor":"#ff0000","pixelColors":[null,null,"#0000ff"],
+        "position":{"x":-2,"y":7,"x2":32767,"y2":7}
+    })");
+    DrawScreenBar(clipped);
+    assert(display.pixels[7][0] == 0x001f);
+    assert(display.pixels[7][31] == 0xf800);
+
     PrintText("solid", TextColors{});
     assert(display.prints == 1);
 }
@@ -188,8 +247,8 @@ int main() {
 with tempfile.TemporaryDirectory() as temp:
     cpp = Path(temp) / "text_colors.cpp"
     binary = Path(temp) / "text_colors"
-    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + checks)
+    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state + bar_renderer + checks)
     subprocess.run([shutil.which("clang++") or "c++", "-std=c++17", "-I", str(json_include),
                     str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
-print("Text color parsing and rendering tests passed")
+print("Text and bar color parsing and rendering tests passed")

@@ -2267,3 +2267,49 @@ payload can carry the optional properties, and existing text nodes continue
 sending their existing fields. PixelIt.API serves bitmaps and requires no
 change. Add the fields and example to PixelIt.Docs when the matching firmware
 is released as stable.
+
+## Bar colors in screen commands (unreleased)
+
+The JSON Designer's **Lines** block exposes color effects for each line. In
+HTTP, MQTT and WebSocket screen commands, use the same optional properties in
+`bar` or in each entry of `bars`:
+
+```json
+{
+  "bar": {
+    "position": {"x": 0, "y": 7, "x2": 31, "y2": 7},
+    "hexColor": "#00AAFF",
+    "gradientEnd": "#FF0088",
+    "gradientDirection": "leftToRight",
+    "gradientCycleMs": 2400,
+    "pixelColors": [null, "#FFFFFF"]
+  }
+}
+```
+
+The base color still comes from `hexColor` or `color`. Use `rainbow: true` to
+take precedence over `gradientEnd`. The eight text directions are supported.
+Without a valid direction the effect follows the line from start to end.
+Direction is projected onto the line, so a perpendicular direction has no
+spatial change. Set `gradientCycleMs` to a whole number from 250 to 60000 for
+motion. The first 32 bars with a valid cycle animate; additional bars draw
+their effects statically. `pixelColors` overrides the first 64 positions, counted
+from the start of the line including clipped pixels. Use `#RRGGBB` for custom
+colors and `null` to inherit the effect. Individual overrides stay fixed while
+the effect moves.
+
+The renderer visits at most 32 pixels per line and tracks only visible
+animated pixels, with a byte of ownership per matrix pixel and fixed
+descriptors for 32 effects. Later lines, bitmaps and text cover those pixels
+in the existing layer order. The 60 ms refresh limit shares LED submissions
+with text color motion and reuses bitmap animation frames. Scrolling text
+retains its existing composition, which omits lines on scroll frames.
+There are no per-frame allocations or additional RGB buffers.
+
+Run `python3 test/animation/text_colors.py` and the WebUI's
+`node tests/screen-preview.test.cjs`. Check physical ESP8266 frame timing,
+minimum free heap and largest block with concurrent screen and preview traffic.
+Deploy the matching WebUI and firmware together. Node-RED can pass these fields
+through its screen payload; its existing nodes and PixelIt.API require no code
+changes. Add the options to the single and multiple bar sections of
+PixelIt.Docs `src/api.md` when the matching firmware is stable.

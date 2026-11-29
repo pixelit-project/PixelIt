@@ -16,6 +16,18 @@ public:
         glyphOffset = offset;
     }
 
+    using FastLED_NeoMatrix::drawPixel;
+
+    // While composing a screen, later layers remove animated-bar ownership.
+    void setBarCoverage(uint8_t *coverage) { barCoverage = coverage; }
+
+    void drawPixel(int16_t x, int16_t y, uint16_t color) override
+    {
+        if (barCoverage && x >= 0 && y >= 0 && x < width() && y < height())
+            barCoverage[y * width() + x] = 0;
+        FastLED_NeoMatrix::drawPixel(x, y, color);
+    }
+
     void writePixel(int16_t x, int16_t y, uint16_t color) override
     {
         if (glyphPalette)
@@ -28,6 +40,7 @@ public:
     }
 
 private:
+    uint8_t *barCoverage = nullptr;
     const uint16_t *glyphPalette = nullptr;
     int8_t glyphXAxis = 0, glyphYAxis = 0;
     int16_t glyphOffset = 0;

@@ -201,7 +201,7 @@ void CreateFrames(JsonObject &json, int forceDuration)
             lastScreenMessageMillis = millis();
             clockAktiv = false;
             scrollTextAktivLoop = false;
-            StopTextColorAnimation();
+            StopScreenColorAnimations();
             animateBMPAktivLoop = false;
         }
 
@@ -257,7 +257,7 @@ void CreateFrames(JsonObject &json, int forceDuration)
         {
             logMessage += F("InternalClock Control, Params: (");
             scrollTextAktivLoop = false;
-            StopTextColorAnimation();
+            StopScreenColorAnimations();
             animateBMPAktivLoop = false;
             clockAktiv = true;
 
@@ -341,39 +341,14 @@ void CreateFrames(JsonObject &json, int forceDuration)
         if (json.containsKey("bar"))
         {
             logMessage += F("Bar, ");
-            uint8_t r, g, b;
-            if (json["bar"]["hexColor"].as<char *>() != NULL)
-            {
-                HEXtoRGB(json["bar"]["hexColor"].as<char *>(), r, g, b);
-            }
-            else
-            {
-                r = json["bar"]["color"]["r"].as<uint8_t>();
-                g = json["bar"]["color"]["g"].as<uint8_t>();
-                b = json["bar"]["color"]["b"].as<uint8_t>();
-            }
-            matrix->drawLine(json["bar"]["position"]["x"], json["bar"]["position"]["y"], json["bar"]["position"]["x2"], json["bar"]["position"]["y2"], matrix->Color(r, g, b));
+            DrawScreenBar(json["bar"].as<JsonObject>());
         }
 
-        // Bars
         if (json.containsKey("bars"))
         {
             logMessage += F("Bars, ");
-            for (JsonVariant x : json["bars"].as<JsonArray>())
-            {
-                uint8_t r, g, b;
-                if (x["hexColor"].as<char *>() != NULL)
-                {
-                    HEXtoRGB(x["hexColor"].as<char *>(), r, g, b);
-                }
-                else
-                {
-                    r = x["color"]["r"].as<uint8_t>();
-                    g = x["color"]["g"].as<uint8_t>();
-                    b = x["color"]["b"].as<uint8_t>();
-                }
-                matrix->drawLine(x["position"]["x"], x["position"]["y"], x["position"]["x2"], x["position"]["y2"], matrix->Color(r, g, b));
-            }
+            for (JsonVariant bar : json["bars"].as<JsonArray>())
+                DrawScreenBar(bar.as<JsonObject>());
         }
 
         // clear withBMP only if no sleepMode is in the same message
@@ -513,6 +488,7 @@ void CreateFrames(JsonObject &json, int forceDuration)
                            text["position"]["x"], text["position"]["y"], &text);
         }
 
+        FinishScreenBars();
         if (transitionPrepared)
             StartScreenTransition();
         else if (changesDisplay || !ScreenTransitionActive())
