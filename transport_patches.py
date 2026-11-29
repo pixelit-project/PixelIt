@@ -148,3 +148,52 @@ def patch_websocket(source, esp32=False):
         len = sent > 0 ? static_cast<size_t>(sent) : 0;
         if (sent <= 0) delay(1);""")
     return source
+
+
+def patch_esp32_websocket_server(source):
+    source = """#include <Arduino.h>
+#include <fcntl.h>
+""" + source
+    source = once(source, 'client->tcp->setNoDelay(true);',
+                  'client->tcp->setNoDelay(true);\n            fcntl(client->tcp->fd(), F_SETFL, O_NONBLOCK);')
+    source = once(source, 'WSclient_t * WebSocketsServerCore::newClient', """// PixelIt runs one WebSocket server. Each native client slot owns any
+// partial upgrade line until the next loop pass or native cleanup.
+namespace {
+struct PendingUpgrade {
+    String line;
+    uint32_t started;
+};
+PendingUpgrade pendingUpgrade[WEBSOCKETS_SERVER_CLIENT_MAX];
+}
+
+WSclient_t * WebSocketsServerCore::newClient""")
+    source = once(source, '            client->tcp = TCPclient;',
+                  '            client->tcp = TCPclient;\n            pendingUpgrade[i].started = millis();')
+    source = once(source, '    dropNativeClient(client);\n\n    client->cUrl',
+                  '    dropNativeClient(client);\n    pendingUpgrade[client->num].line = String();\n\n    client->cUrl')
+    source = once(source, '            int len = client->tcp->available();',
+                  """            if (client->status == WSC_HEADER &&
+                millis() - pendingUpgrade[i].started >= WEBSOCKETS_TCP_TIMEOUT) {
+                clientDisconnect(client);
+                continue;
+            }
+            int len = client->tcp->available();""")
+    return once(source, """                        String headerLine = client->tcp->readStringUntil('\\n');
+                        handleHeader(client, &headerLine);""", """                        String &line = pendingUpgrade[i].line;
+                        constexpr int readBudget = 256;
+                        constexpr size_t maxLineLength = 4096;
+                        const int limit = len < readBudget ? len : readBudget;
+                        for (int n = 0; n < limit; ++n) {
+                            const int byte = client->tcp->read();
+                            if (byte < 0) break;
+                            if (byte == '\\n') {
+                                // Move the line out before callbacks can disconnect the slot.
+                                String completeLine(std::move(line));
+                                handleHeader(client, &completeLine);
+                                break;
+                            }
+                            if (line.length() >= maxLineLength || !line.concat(static_cast<char>(byte))) {
+                                clientDisconnect(client);
+                                break;
+                            }
+                        }""")

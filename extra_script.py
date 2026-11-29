@@ -111,7 +111,7 @@ if env.PioPlatform().name == "espressif32":
     from pathlib import Path
     import sys
     sys.path.insert(0, str(Path(".").resolve()))
-    from transport_patches import once, patch_mqtt, patch_websocket
+    from transport_patches import once, patch_mqtt, patch_websocket, patch_esp32_websocket_server
     transport_dir = Path(env.subst("$BUILD_DIR")) / "pixelit_transport"
     transport_dir.mkdir(parents=True, exist_ok=True)
 
@@ -135,9 +135,7 @@ if env.PioPlatform().name == "espressif32":
       arg.value = std::move(body);
     } else if (!isForm){''')
         elif source.name == "WebSocketsServer.cpp":
-            contents = '#include <Arduino.h>\n#include <fcntl.h>\n' + contents
-            contents = once(contents, 'client->tcp->setNoDelay(true);',
-                            'client->tcp->setNoDelay(true);\n            fcntl(client->tcp->fd(), F_SETFL, O_NONBLOCK);')
+            contents = patch_esp32_websocket_server(contents)
         elif source.name == "PubSubClient.cpp":
             contents = patch_mqtt(contents, esp32=True)
         elif source.name == "WebSockets.cpp":

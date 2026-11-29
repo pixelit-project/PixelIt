@@ -59,8 +59,6 @@ bool SendSocketPreview(uint8_t client, const char *data, size_t length)
     return webSocket.sendTXT(client, message, sizeof(message));
 }
 
-static void FlushSocketClient(uint8_t client);
-
 size_t QueueSocketWrite(uint8_t client, int fd, const uint8_t *data, size_t length)
 {
     if (client >= 5 || fd < 0) return 0;
@@ -98,7 +96,7 @@ size_t QueueSocketWrite(uint8_t client, int fd, const uint8_t *data, size_t leng
     return length;
 }
 
-static void FlushSocketClient(uint8_t client)
+void FlushSocketClient(uint8_t client)
 {
     SocketOutputQueue &queue = socketOutput[client];
     if (!queue.size()) return;

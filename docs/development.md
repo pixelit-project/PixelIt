@@ -1698,6 +1698,16 @@ No client changes are needed. External PixelIt.Docs should explain incremental U
 initialization/reconnect troubleshooting for the stable release.
 
 
+### ESP32 startup burst with backpressure (unreleased)
+
+Send the same six ordered messages without waiting for six main-loop passes
+when the native socket can accept them. The ESP32 flushes one nonblocking
+chunk per message and services due display frames between messages. A
+nonempty output queue pauses that client, while other ready clients can
+use the remaining budget of six messages per pass. The ESP8266 startup
+sequence, wire messages and queue capacity are unchanged. Verify startup
+latency and physical frame timing under concurrent reconnects and traffic.
+
 ### Staggered-initialization deployment — 2026-11-05
 
 Before deployment the user also observed stalled physical animation. One read-only
@@ -1968,6 +1978,21 @@ still applies. PubSubClient also services display frames while waiting for
 CONNACK. TCP connection establishment, DNS and the cause of transient network
 latency are separate from the write retry window. ESP8266 keeps its existing
 transport.
+
+### ESP32 WebSocket upgrade reads (unreleased)
+
+The ESP32 server reads at most 256 already available header bytes per
+client per main-loop pass. It keeps a partial line in the connection slot
+and only passes complete lines to the pinned WebSockets parser. The
+upgrade has a five-second total receive deadline and a 4 KiB per-line cap.
+Allocation failure, timeout and disconnect release the partial line.
+ESP8266 retains the upstream header reader. The upgrade response and
+established WebSocket message framing use their existing paths.
+
+Run `python3 test/esp32/websocket_upgrade.py` for split header lines,
+concurrent client service, byte budget, line cap and timeout. Verify on
+device with reconnects and concurrent traffic while measuring frame timing
+and WebSocket response latency.
 
 ### Compact ESP32 Liveview frames
 

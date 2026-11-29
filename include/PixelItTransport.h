@@ -10,6 +10,7 @@ size_t QueueSocketWrite(uint8_t client, int fd, const uint8_t *data, size_t leng
 void ResetSocketOutput(uint8_t client, bool enabled = false);
 bool SocketOutputEnabled(uint8_t client);
 void FlushSocketOutput();
+void FlushSocketClient(uint8_t client);
 bool SocketPreviewReady(uint8_t client);
 bool SendSocketPreview(uint8_t client, const char *data, size_t length);
 #endif

@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+-   (o0shojo0o) Load device details sooner when opening the WebUI on ESP32.
+-   (o0shojo0o) Keep ESP32 responsive when opening the WebUI over a slow connection.
 -   (o0shojo0o) Install firmware updates directly from the WebUI.
 -   (jekader) Add ESP32-C3 target.
 -   (o0shojo0o) Recognize ESP32-C3 firmware in WebUI downloads and OTA updates.

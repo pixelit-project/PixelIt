@@ -42,6 +42,8 @@ int send(int fd,const void *data,size_t length,int){
  if(blocked[fd]){errno=EAGAIN;return -1;}
  size_t count=std::min(length,maxWrite);wire[fd].append(static_cast<const char*>(data),count);return count;
 }
+void FlushSocketClient(uint8_t client);
+
 '''+source+r'''
 int main(){
  std::string hex = "{\"liveview\":\"", compact = "{\"liveview64\":\"";
