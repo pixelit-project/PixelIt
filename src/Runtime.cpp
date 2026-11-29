@@ -191,7 +191,11 @@ void setup()
     matrix->setBrightness(currentMatrixBrightness);
     matrix->clear();
 
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+    softSerial = new SoftwareSerial(TranslatePin(dfpRXPin), TranslatePin(dfpTXPin));
+#else
     softSerial = new SoftwareSerial(TranslatePin(dfpTXPin), TranslatePin(dfpRXPin));
+#endif
 
     softSerial->begin(9600);
     Log(F("Setup"), F("Software Serial started"));
