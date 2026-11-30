@@ -5,7 +5,8 @@
 -   (o0shojo0o) Keep ESP32 WebUI controls responsive while Liveview is active.
 -   (o0shojo0o) Improve WebUI connection recovery on ESP32 during brief network slowdowns.
 -   (o0shojo0o) Add the Flow Gallery (beta).
--   (o0shojo0o) Use the Liveview pixel grid in the Pixel and Flow galleries.
+-   (o0shojo0o) Match the Pixel Creator and gallery pixel grids to Liveview.
+-   (o0shojo0o) Edit generated JSON directly in the JSON Designer.
 -   (o0shojo0o) Share complete Node-RED and Home Assistant flows.
 -   (o0shojo0o) Add preview images to complete flows.
 -   (o0shojo0o) Simplify the contribution form.
