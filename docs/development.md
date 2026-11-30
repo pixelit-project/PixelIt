@@ -912,6 +912,28 @@ viewers. There are no per-viewer pixel buffers. A viewer
 which makes no send progress for five seconds is shut down without waiting in the
 main loop; queue exhaustion/allocation failure closes only that viewer and records
 status 503. Normal partial writes and EAGAIN retain their offset for a later loop.
+After EAGAIN on a large write, the ESP32 retries with a 512-byte cap until
+the application queue drains. Writes without progress wait 4 ms before retrying,
+so backpressure does not lead to continuous send calls. The existing five-second
+no-progress deadline still retires a stalled client. Check the behavior on a
+device with active previews and slow clients before interpreting it as a fix
+for a specific WLAN or TCP stall.
+
+The ESP32 drains waiting control and status output before preview-only queues
+in each pass. A reply can replace a complete preview on its own socket until
+the first TCP write. A started preview stays in wire order and the latest
+preview can catch up after the reply. The preview pass still visits every queued
+viewer, including when a different client's control write cannot progress.
+
+On 2026-11-30, the priority build based on RC.2 was tested on the designated
+ESP32 with Liveview active throughout each measurement round. All 15
+WebSocket starts and all 15 test-command responses arrived, with zero
+recorded WebSocket send timeouts. At 320 seconds uptime, the five starts
+took 259–413 ms and the responses took 39–87 ms. Two earlier HTML requests
+still took nearly two seconds. This was a short device comparison with
+normal display activity. Multi-hour stability and physical LED jitter
+under sustained load remain unverified.
+
 There are no new pixel buffers and no growing or unbounded output allocations.
 This adds up to 20 KiB to ESP32 peak use when all five viewers are active, alongside
 the animation, compact input and MQTT buffers; verify peak heap and largest block
