@@ -2,7 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
-const context = { DownloadStats: {}, ButtonCondition: {},
+const context = { ApiLoadError: {}, DownloadStats: {}, ButtonCondition: {},
     setTimeout: callback => { context.timer = callback; return 1; }, clearTimeout() {},
     AbortController, Uint8Array,
     File: class { constructor(parts, name) { this.name = name; this.size = parts[0].size; } },
@@ -29,7 +29,7 @@ const file = { name: 'firmware_v2.5.6_ESP32_ulanzi.bin', size: 100 };
 (async () => {
     const e = create();
     assert.equal(e.latestRelease, null);
-    assert.equal(e.releaseError, '', 'No error while the shared API request is pending');
+    assert.equal(e.releaseError, false, 'No error while the shared API request is pending');
     e.$store.state.gitReleasesLoaded = true;
     assert(e.releaseError, 'Empty or failed API response must be visible');
     e.$store.state.gitReleases = [null, { version: '2.6.0-beta', prerelease: true }, { version: '2.5.6', prerelease: false, downloadURL: 'https://github.com/pixelit-project/PixelIt/releases/tag/2.5.6' }];
@@ -38,7 +38,7 @@ const file = { name: 'firmware_v2.5.6_ESP32_ulanzi.bin', size: 100 };
     assert.equal(e.latestRelease.version, '2.6.0-beta');
     e.$store.state.configData.includePrereleases = false;
     assert.equal(e.latestRelease.version, '2.5.6');
-    assert.equal(e.releaseError, '', 'Late-arriving shared data clears the warning');
+    assert.equal(e.releaseError, false, 'Late-arriving shared data clears the warning');
     assert(e.latestRelease.downloadURL.endsWith('/2.5.6'));
     assert.equal(e.matchingAsset, null, 'Older API deployments must not produce guessed download URLs');
     const asset = { fileName: file.name, downloadURL: `https://github.com/pixelit-project/PixelIt/releases/download/2.5.6/${file.name}` };

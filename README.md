@@ -210,9 +210,21 @@ Document the setting in external PixelIt.Docs with the stable firmware release.
 Open **Flow Gallery** from the navigation to browse and export reusable screens
 and manual PixelIt text alerts. A matching PixelIt.API provides the catalogue,
 votes and moderation. Connect a PixelIt to check compatibility, vote or send a
-screen. Use **Contribute a flow** to submit the current JSON Designer draft,
+screen. Use **Add screen or flow** to submit the current JSON Designer draft,
 a supported JSON or YAML file, or paste the configuration from the clipboard
-using the default source. Universal and native flows are published after validation.
+using the default source. For a supported native alert or action, the optional preview image field appears
+after you paste the configuration or choose a file. It accepts PNG, JPEG or
+WebP images up to 4 MB. The image is fitted to the 32 × 8 matrix. Universal and
+native flows are published after validation.
+
+To share an entire Node-RED flow or Home Assistant automation, select **Complete
+flow** and paste its configuration or choose the export file. Optionally add a
+PNG, JPEG or WebP image up to 4 MB or enter example PixelIt screen JSON. The
+browser fits images to the 32 × 8 matrix and shows the preview immediately.
+Select **Review flow**, check the public configuration, and confirm before publishing.
+Import the downloaded file on
+the matching platform and configure local device references, integrations, and
+credentials there. Review downloaded code before importing it.
 
 The **JSON** export is the screen payload for HTTP `POST /api/screen` or the
 MQTT topic `<MasterTopic>/setScreen`. The separate **Open a copy in JSON Designer**

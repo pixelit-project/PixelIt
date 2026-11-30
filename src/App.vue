@@ -46,6 +46,13 @@ import { isNewVersionAvailable } from './utils/update';
 import { feedback } from './utils/feedback';
 import './styles/ui.css';
 export default {
+    provide() {
+        return {
+            retryReleaseInfo: () => getCurrentGitReleaseData(this),
+            retryStatistics: () => getStatistics(this),
+            retryUserMap: () => getUserMap(this),
+        };
+    },
     created: function () {
         // Get style cookie
         this.$vuetify.theme.dark = this.$cookies.get('theme_dark') ? this.$cookies.get('theme_dark') === 'true' : true;
@@ -54,7 +61,7 @@ export default {
         this.trackConnection(this.sockedIsConnected);
         getCurrentGitReleaseData(this);    
         sendTelemetry(this);
-        getStatistics(this);
+        getCommunityData(this);
 
         // Check again every 15 minutes
         setInterval(() => {
@@ -63,7 +70,7 @@ export default {
 
         // Check again every 15 minutes
         setInterval(() => {
-            getStatistics(this);
+            getCommunityData(this);
         }, 1000 * 60 * 15);
 
         // Send again every 12 houres
@@ -100,6 +107,7 @@ export default {
     },
     beforeDestroy() {
         clearTimeout(this.connectionTimer);
+        clearTimeout(this.communityTimer);
         if (this.webUiCheck) this.webUiCheck.abort();
     },
     methods: {
@@ -166,6 +174,9 @@ function selectCurrentRelease(vue) {
 }
 
 async function getCurrentGitReleaseData(vue) {
+    if (vue.releasesPending) return;
+    vue.releasesPending = true;
+    vue.$store.state.gitReleasesLoaded = false;
     try {
         const response = await fetch(`${vue.$apiServerBaseURL}/releases?includePrereleases=true`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -176,6 +187,7 @@ async function getCurrentGitReleaseData(vue) {
     } catch (error) {
         console.log(`getCurrentGitReleaseData: error (${error})`);
     } finally {
+        vue.releasesPending = false;
         vue.$store.state.gitReleasesLoaded = true;
     }
 }
@@ -199,29 +211,52 @@ async function sendTelemetry(vue) {
     }, 1000);
 }
 
-async function getStatistics(vue) {
+function getCommunityData(vue) {
+    clearTimeout(vue.communityTimer);
     const uuid = getUUID(vue);
-    if (uuid == '') {
-        setTimeout(() => {getStatistics(vue)}, 600)
+    if (!uuid) {
+        vue.communityTimer = setTimeout(() => getCommunityData(vue), 600);
         return;
     }
+    getUserMap(vue);
+    getStatistics(vue);
+}
 
+async function getUserMap(vue) {
+    const uuid = getUUID(vue);
+    if (!uuid || vue.userMapPending) return;
+    vue.userMapPending = true;
+    const state = vue.$store.state;
+    if (state.userMapData.error) state.userMapData = { coords: [] };
     try {
-        vue.$store.state.userMapData = await (await fetch(`${vue.$apiServerBaseURL}/usermap?uuid=${uuid}`)).json();
-    } catch (error) {
-        console.log(`getUserMapData: error (${error})`);
-    }
-   
-    try {      
-        const response = await fetch(`${vue.$apiServerBaseURL}/statistics?uuid=${uuid}`);
+        const response = await fetch(`${vue.$apiServerBaseURL}/usermap?uuid=${encodeURIComponent(uuid)}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        vue.$store.state.statistics = await response.json();
+        state.userMapData = await response.json();
     } catch (error) {
-        vue.$store.state.statistics = { error: true };
-        console.log(`getStatistics: error (${error})`);
+        state.userMapData = { coords: [], error: true };
+        console.log(`getUserMapData: error (${error})`);
+    } finally {
+        vue.userMapPending = false;
     }
 }
 
+async function getStatistics(vue) {
+    const uuid = getUUID(vue);
+    if (!uuid || vue.statisticsPending) return;
+    vue.statisticsPending = true;
+    const state = vue.$store.state;
+    if (state.statistics.error) state.statistics = {};
+    try {
+        const response = await fetch(`${vue.$apiServerBaseURL}/statistics?uuid=${encodeURIComponent(uuid)}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        state.statistics = await response.json();
+    } catch (error) {
+        state.statistics = { error: true };
+        console.log(`getStatistics: error (${error})`);
+    } finally {
+        vue.statisticsPending = false;
+    }
+}
 
 function getUUID(vue){
     if (vue.$route.query.uuid){

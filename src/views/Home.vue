@@ -60,11 +60,14 @@
                     <v-card-title>
                         <h2>Usermap</h2>
                     </v-card-title>
-                    <v-card-text class="text-md-center" v-if="userMapError || sendStatistics == false">
+                    <v-card-text class="text-md-center" v-if="sendStatistics === false">
                         <h2>Activate the telemetry data to see the usermap.</h2>
                         <br>
                         <h4>To activate the telemetry data, go to <a href="/#/options"><b>Options</b> and activate <b>"Send Telemetry data"</b></a></h4>
                         <small>After activation, it can take up to one minute for the data to become visible.</small>
+                    </v-card-text>
+                    <v-card-text v-else-if="userMapError">
+                        <ApiLoadError resource="the user map" class="mb-0" @retry="retryUserMap" />
                     </v-card-text>
                     <div v-else>
                         <p></p>                    
@@ -80,11 +83,14 @@
 import Log from '../components/Log';
 import ListInfo from '../components/ListInfo';
 import UserMap from '../components/UserMap';
+import ApiLoadError from '../components/ApiLoadError';
 import Liveview from '../components/Liveview';
 
 export default {
     name: 'Home',
+    inject: ['retryUserMap'],
     components: {
+        ApiLoadError,
         Log,
         ListInfo,
         UserMap,

@@ -9,7 +9,7 @@
                             <div><span class="update-label">{{ includePrereleases ? 'Latest release (including beta)' : 'Latest stable release' }}</span><strong>{{ latestRelease ? latestRelease.version : 'Unavailable' }}</strong></div>
                             <div><span class="update-label">Detected hardware</span><strong>{{ hardware || 'Unknown' }}</strong></div>
                         </div>
-                        <v-alert v-if="releaseError" class="mt-4 mb-0" type="warning" text dense>{{ releaseError }}</v-alert>
+                        <ApiLoadError v-if="releaseError" resource="release information" class="mt-4 mb-0" @retry="retryReleaseInfo" />
                     </v-card-text>
                     <v-divider />
                     <v-card-text class="release-actions" :class="{ 'direct-update': !directUpdateBlocked }">
@@ -131,12 +131,14 @@
 
 <script>
 import DownloadStats from '../components/DownloadStats';
+import ApiLoadError from '../components/ApiLoadError';
 import { notify } from '../utils/feedback';
 import ButtonCondition from '../components/ButtonCondition';
 import { firmwareWarning, isNewVersionAvailable, releaseAsset } from '../utils/update';
 export default {
     name: 'Update',
-    components: { DownloadStats, ButtonCondition },
+    components: { ApiLoadError, DownloadStats, ButtonCondition },
+    inject: ['retryReleaseInfo'],
     data() {
         return {
             updateDialog: false,
@@ -190,8 +192,7 @@ export default {
             return this.gitReleases.find(release => release && typeof release.version === 'string' && release.version.trim() && (this.includePrereleases || release.prerelease !== true)) || null;
         },
         releaseError() {
-            return this.$store.state.gitReleasesLoaded && !this.latestRelease
-                ? 'Latest release could not be loaded. Use the releases link to download firmware manually.' : '';
+            return this.$store.state.gitReleasesLoaded && !this.latestRelease;
         },
         matchingAsset() { return releaseAsset(this.latestRelease, this.hardware); },
         directAsset() {

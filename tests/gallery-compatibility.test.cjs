@@ -38,7 +38,7 @@ for (const source of ['[1,2]', '[1e400]', '[', JSON.stringify(Array(64).fill(655
 }
 const componentSource = fs.readFileSync(require('path').join(__dirname, '../src/views/Gallery.vue'), 'utf8')
     .split('<script>')[1].split('</script>')[0].replace(/^import .*;$/gm, '').replace('export default', 'this.component =');
-const env = { ...helpers, actionFeedback: {}, notify() {}, BmpCanvas: {}, BmpDialog: {}, ButtonBMPReport: {}, GalleryViewportItem: {} };
+const env = { ...helpers, actionFeedback: {}, notify() {}, BmpCanvas: {}, BmpDialog: {}, ButtonBMPReport: {}, GalleryViewportItem: {}, ApiLoadError: {} };
 vm.runInNewContext(componentSource, env);
 const records = [bitmap(7), large, bitmap(1, 8, 16)];
 const state = Vue.observable({ bmpsFromAPI: records, socket: { isConnected: true }, galleryCapabilities: small });

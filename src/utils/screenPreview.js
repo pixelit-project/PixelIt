@@ -74,7 +74,7 @@ export function layoutText(text) {
     };
 }
 
-function rgb565(red, green, blue) {
+export function rgb565(red, green, blue) {
     return ((red & 248) << 8) | ((green & 252) << 3) | (blue >> 3);
 }
 

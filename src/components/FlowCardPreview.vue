@@ -1,5 +1,5 @@
 <template>
-    <BmpCanvas v-if="preview" :bmp="preview" width="256" height="64" flush pixel-grid class="flow-preview" />
+    <BmpCanvas v-if="preview" :bmp="preview" class="flow-preview" />
     <HomeAssistantFlowPreview v-else-if="flow.recipe && flow.recipe.preview" :example="flow.recipe.preview" />
 </template>
 
@@ -19,15 +19,3 @@ export default {
     },
 };
 </script>
-
-<style scoped>
-.flow-preview {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-width: 384px;
-    margin: 0 auto 8px;
-    background: #111820;
-    image-rendering: pixelated;
-}
-</style>

@@ -27,20 +27,18 @@
                 </span>
             </div>
         </v-sheet>
+        <ApiLoadError resource="the gallery" v-if="loadError" class="mt-4" @retry="loadBMPs" />
         <v-row>
             <v-col v-for="n in (isLoading ? 6 : 0)" :key="'loading-' + n" cols="6" md="4" lg="2">
                 <v-skeleton-loader type="image, article" aria-label="Loading gallery" />
-            </v-col>
-            <v-col v-if="loadError" cols="12" class="text-center">
-                Could not load the gallery.
-                <v-btn text @click="loadBMPs">Retry</v-btn>
             </v-col>
             <v-col v-for="bmp in visibleBMPs" :key="filterRevision + ':' + bmp.id" cols="6" lg="2">
                 <GalleryViewportItem :pinned="openBitmapId === bmp.id || openReportBitmapId === bmp.id || openRatingBitmapId === bmp.id">
                     <v-card class="ui-panel gallery-card" elevation="2">
                         <div class="gallery-title" :title="bmp.name">{{ bmp.name }}</div>
                         <div class="gallery-preview">
-                            <BmpCanvas v-if="metadata(bmp).valid" :bmp="bmp" />
+                            <BmpCanvas v-if="metadata(bmp).valid" :bmp="bmp"
+                                :class="{ 'gallery-preview-icon': metadata(bmp).width === 8 && metadata(bmp).height === 8 }" />
                         </div>
                         <div>
                             <div class="gallery-rating-controls" role="group" :aria-label="'Rating for ' + bmp.name"
@@ -142,6 +140,7 @@ import BmpCanvas from '../components/BmpCanvas';
 import BmpDialog from '../components/BmpDialog';
 import ButtonBMPReport from '../components/ButtonBMPReport';
 import GalleryViewportItem from '../components/GalleryViewportItem';
+import ApiLoadError from '../components/ApiLoadError';
 
 const galleryNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const BATCH_SIZE = 24;
@@ -214,6 +213,7 @@ export default {
         };
     },
     components: {
+        ApiLoadError,
         BmpCanvas,
         BmpDialog,
         ButtonBMPReport,
@@ -535,10 +535,10 @@ async function requestRatings(baseURL, uuid, vote) {
     min-width: 0;
 }
 .gallery-preview canvas {
-    max-width: 100%;
     max-height: 150px;
-    object-fit: contain;
-    image-rendering: pixelated;
+}
+.gallery-preview .gallery-preview-icon {
+    width: 130px;
 }
 .gallery-compatibility {
     text-align: center;
@@ -615,13 +615,4 @@ async function requestRatings(baseURL, uuid, vote) {
     }
 }
 
-canvas {
-    padding-left: 0;
-    padding-right: 0;
-    margin-left: auto;
-    margin-right: auto;
-    display: block;
-    border: 1px solid;
-    border-color: grey;
-}
 </style>

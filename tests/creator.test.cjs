@@ -158,7 +158,7 @@ function create() {
     await dialog.agreeWraper();
     assert.equal(upload, undefined, 'Demo mode must not upload icons even when the save method is called directly');
     assert.equal(dialog.saving, false);
-    const gallery = loadComponent('src/views/Gallery.vue', { ...require('./gallery-helpers.cjs'), BmpCanvas: {}, BmpDialog: {}, ButtonBMPReport: {}, GalleryViewportItem: {}, actionFeedback: {} });
+    const gallery = loadComponent('src/views/Gallery.vue', { ...require('./gallery-helpers.cjs'), BmpCanvas: {}, BmpDialog: {}, ButtonBMPReport: {}, GalleryViewportItem: {}, ApiLoadError: {}, actionFeedback: {} });
     let playback;
     const receiver = { sockedIsConnected: true, deviceLimits: { frames: 28, pixels: 1792, width: 32, height: 8, bitmapPixels: 256, messageBytes: 12288 }, $socket: { readyState: 1, sendObj: value => { playback = value.setScreen; } } };
     gallery.methods.sendBitmap.call(receiver, { rgB565Array: migrated.array8x32String, sizeX: 32, sizeY: 8 });

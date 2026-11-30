@@ -2,7 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
-const context = { UserMap: {} };
+const context = { ApiLoadError: {}, UserMap: {} };
 const source = fs.readFileSync(path.join(__dirname, '../src/views/Statistics.vue'), 'utf8')
     .split('<script>')[1].split('</script>')[0].replace(/^import .*;$/gm, '').replace('export default', 'this.component =');
 vm.runInNewContext(source, context);

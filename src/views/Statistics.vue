@@ -1,6 +1,6 @@
 <template>
     <v-container class="statistics app-page">
-        <v-alert v-if="statsError && sendStatistics !== false" type="error" text role="alert">Statistics could not be loaded. Check the connection and reload this page to try again.</v-alert>
+        <ApiLoadError v-if="statsError && sendStatistics !== false" resource="statistics" @retry="retryStatistics" />
         <div v-else-if="sendStatistics === false">
             <v-row>
                 <v-col cols="12" lg="12">
@@ -79,7 +79,10 @@
                             <h2>Usermap</h2>
                         </v-card-title>
                         <p></p>
-                        <UserMap :mapZoom= 3  :coords="userMapData" height="600px" />
+                        <v-card-text v-if="$store.state.userMapData.error">
+                            <ApiLoadError resource="the user map" class="mb-0" @retry="retryUserMap" />
+                        </v-card-text>
+                        <UserMap v-else :mapZoom="3" :coords="userMapData" height="600px" />
                     </v-card>
                 </v-col>
             </v-row>
@@ -89,15 +92,18 @@
 
 <script>
 import UserMap from '../components/UserMap';
+import ApiLoadError from '../components/ApiLoadError';
 
 // Explicit colors survive ApexCharts theme updates during asynchronous data loads.
 const statisticsColors = ['#A300D6', '#7D02EB', '#5653FE', '#2983FF', '#00B1F2'];
 
 export default {
     name: 'Statistics',
+    inject: ['retryStatistics', 'retryUserMap'],
      data: () => ({        
     }),
     components: {
+        ApiLoadError,
         UserMap,
     },
     computed: {

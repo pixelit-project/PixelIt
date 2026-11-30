@@ -1,5 +1,5 @@
 import { importScreenCall, testMessage } from './screenDesigner';
-import { layoutText, renderScreen, textColorCycleDuration } from './screenPreview';
+import { layoutText, renderScreen, rgb565, textColorCycleDuration } from './screenPreview';
 
 const normalizeFont = 'msg.text.bigFont = msg.text.bigFont === true || msg.text.bigFont === "true";\nreturn msg;';
 const target = { entity_id: 'light.pixelit' };
@@ -8,10 +8,15 @@ export function isNativeHomeAssistant(flow) {
     return flow?.recipe?.platform === 'home-assistant';
 }
 
+export function isCompleteFlow(flow) {
+    return flow?.recipe?.kind === 'complete';
+}
+
 export function flowPreview(flow, originalFrameTiming = false) {
-    if (isNativeHomeAssistant(flow)) return null;
+    const previewScreen = flow.previewScreen ?? flow.screen;
+    if (!previewScreen || (!flow.previewScreen && isNativeHomeAssistant(flow) && !isCompleteFlow(flow))) return null;
     const clock = { textString: '12:34', hexColor: '#FFFFFF', position: { x: 7, y: 1 } };
-    const screen = flow.screen.clock ? { text: clock } : flow.screen;
+    const screen = previewScreen.clock ? { text: clock } : previewScreen;
     const text = screen.text || {};
     const layout = layoutText(text);
     const scrolling = layout.scrolls && layout.dots.length > 0;
@@ -45,6 +50,44 @@ export function flowPreview(flow, originalFrameTiming = false) {
     }
     const frames = Array.from({ length: previewFrames }, (_, index) => Array.from(draw(index, 0)));
     return { sizeX: 32, sizeY: 8, rgB565Array: frames.map(frame => JSON.stringify(frame)).join(',') };
+}
+
+export async function imageExampleScreen(file) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024) {
+        throw new Error('Select a PNG, JPEG or WebP image of up to 4 MB.');
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    try {
+        image.src = url;
+        try {
+            await image.decode();
+        } catch {
+            throw new Error('The preview image could not be read.');
+        }
+        const width = 32;
+        const height = 8;
+        const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+        const imageWidth = Math.max(1, Math.round(image.naturalWidth * scale));
+        const imageHeight = Math.max(1, Math.round(image.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d', { alpha: false });
+        if (!context) throw new Error('This browser could not create an image preview.');
+        context.fillStyle = '#000000';
+        context.fillRect(0, 0, width, height);
+        context.imageSmoothingEnabled = scale < 1;
+        context.drawImage(image, Math.floor((width - imageWidth) / 2), Math.floor((height - imageHeight) / 2), imageWidth, imageHeight);
+        const { data } = context.getImageData(0, 0, width, height);
+        const pixels = Array.from({ length: width * height }, (_, index) => {
+            const offset = index * 4;
+            return rgb565(data[offset], data[offset + 1], data[offset + 2]);
+        });
+        return { bitmap: { position: { x: 0, y: 0 }, size: { width, height }, data: pixels } };
+    } finally {
+        URL.revokeObjectURL(url);
+    }
 }
 
 export function flowCommand(flow, limits) {
@@ -153,6 +196,11 @@ function nodeRedFlow(flow) {
 }
 
 export function exportFlow(flow, format) {
+    if (isCompleteFlow(flow)) {
+        const nativeFormat = isNativeHomeAssistant(flow) ? 'ha' : 'node';
+        if (format !== nativeFormat || !flow.recipe.source) throw new Error('The complete flow export is unavailable.');
+        return flow.recipe.source;
+    }
     if (isNativeHomeAssistant(flow)) {
         if (format !== 'ha') throw new Error('This automation runs in Home Assistant.');
         return flow.recipe.yaml;

@@ -67,6 +67,19 @@
 .theme--dark .text--secondary { color: rgba(255, 255, 255, .75) !important; }
 .theme--light .text--secondary { color: rgba(0, 0, 0, .68) !important; }
 .app-page canvas { max-width: 100%; }
+.matrix-canvas {
+    border: 2px solid gray;
+    padding: 1px;
+    border-radius: 5px;
+    max-width: 100%;
+    height: auto;
+}
+.matrix-canvas.flow-preview {
+    display: block;
+    width: 100%;
+    max-width: 384px;
+    margin: 0 auto 8px;
+}
 .app-page .v-data-table__wrapper { overflow-x: auto; }
 @media (max-width: 599px) {
     .brand-subtitle { display: none; }

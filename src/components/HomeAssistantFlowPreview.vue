@@ -1,7 +1,6 @@
 <template>
     <div>
-        <BmpCanvas v-if="preview" :bmp="preview" width="256" height="64" flush pixel-grid
-            class="ha-flow-matrix" role="img" aria-label="Example Home Assistant screen" />
+        <BmpCanvas v-if="preview" :bmp="preview" class="flow-preview" role="img" aria-label="Example Home Assistant screen" />
         <p class="text-caption text-center mb-2">
             Example preview<span v-if="unavailable"> · Gallery icon unavailable</span>
         </p>
@@ -102,15 +101,3 @@ export default {
     },
 };
 </script>
-
-<style scoped>
-.ha-flow-matrix {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-width: 384px;
-    margin: 0 auto 4px;
-    background: #111820;
-    image-rendering: pixelated;
-}
-</style>
