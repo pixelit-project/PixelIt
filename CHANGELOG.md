@@ -3,6 +3,12 @@
 ### Unreleased
 
 -   (o0shojo0o) Add the Flow Gallery (beta).
+-   (o0shojo0o) Share complete Node-RED and Home Assistant flows.
+-   (o0shojo0o) Add preview images to complete flows.
+-   (o0shojo0o) Simplify the contribution form.
+-   (o0shojo0o) Add optional preview images to native flows.
+-   (o0shojo0o) Rename the add button to “Add screen or flow”.
+-   (o0shojo0o) Unify API error messages and retries.
 -   (o0shojo0o) Show ESP32 device details sooner.
 -   (o0shojo0o) Keep ESP32 responsive when opening the WebUI on slow connections.
 -   (o0shojo0o) Install firmware updates from the WebUI.
