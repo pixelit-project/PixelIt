@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+### 3.2.0 (2026-12-01)
+
 -   (o0shojo0o) Keep ESP32 WebUI controls responsive while Liveview is active.
 -   (o0shojo0o) Improve WebUI connection recovery on ESP32 during brief network slowdowns.
 -   (o0shojo0o) Add the Flow Gallery (beta).
@@ -29,7 +31,6 @@
 -   (o0shojo0o) Fix pixel sparkle on the Ulanzi TC001.
 -   (o0shojo0o) Hide empty bullets in the WebUI release notes.
 -   (o0shojo0o) Prompt for a reload when reconnecting to a changed WebUI.
-
 
 ### 3.1.0 (2026-11-23)
 
