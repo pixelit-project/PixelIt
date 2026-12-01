@@ -2,7 +2,7 @@
     <div class="screen-builder">
         <v-alert v-if="draft.storageError" dense text type="warning">Browser storage is unavailable. Copy your JSON to keep this draft.</v-alert>
         <v-row>
-            <v-col cols="12" md="7">
+            <v-col cols="12" md="7" :inert="editingJson ? '' : null">
                 <v-card class="ui-panel" elevation="2">
                     <v-card-title><h2>Screen blocks</h2></v-card-title>
                     <v-card-text class="block-workspace" :class="{ 'block-drop-active': draggedBlock }"
@@ -222,7 +222,7 @@
                 </v-card>
             </v-col>
             <v-col cols="12" md="5" class="designer-preview-column">
-                <v-card class="ui-panel" elevation="2">
+                <v-card class="ui-panel" elevation="2" :inert="editingJson ? '' : null">
                     <v-card-title><h2>Matrix preview</h2></v-card-title>
                     <v-card-text>
                         <Liveview ref="matrix" class="screen-matrix text-center" :data="previewPixels" :options="previewOptions"
@@ -252,35 +252,30 @@
                 <v-card class="ui-panel" elevation="2">
                     <v-card-title><h2>JSON</h2></v-card-title>
                     <v-card-text>
-                        <v-select v-model="draft.format" :items="formats" label="Export format" />
+                        <v-select v-model="draft.format" :items="formats" label="Export format" :disabled="editingJson" />
                         <p v-if="draft.format === 'screen' && blockAdded('hold')" class="text-caption text--secondary">
                             To include the configured hold, select the WebSocket export format.
                         </p>
                         <v-text-field v-if="draft.format === 'websocket'" v-model.number="draft.duration"
                             type="number" min="0" max="2147483647" step="1" label="WebSocket hold (ms)"
+                            :disabled="editingJson"
                             :error-messages="validDuration ? [] : ['Enter a whole number from 0 to 2147483647.']" />
-                        <prism-editor class="editor screen-json mb-3" :value="output" :highlight="highlighter" readonly line-numbers aria-label="Generated JSON" />
-                        <v-btn text :disabled="!output" @click="copyJson">Copy JSON</v-btn>
-                        <v-btn text @click="openImport">Import JSON</v-btn>
+                        <template v-if="editingJson">
+                            <prism-editor ref="jsonEditor" v-model="jsonSource" class="editor screen-json mb-3"
+                                :highlight="highlighter" line-numbers aria-label="Edit screen JSON" @input="jsonError = ''" />
+                            <v-alert v-if="jsonError" dense text type="error" role="alert">{{ jsonError }}</v-alert>
+                            <v-btn color="primary" @click="applyJsonEdit">Apply JSON</v-btn>
+                            <v-btn text @click="endJsonEdit">Cancel</v-btn>
+                        </template>
+                        <template v-else>
+                            <prism-editor class="editor screen-json mb-3" :value="output" :highlight="highlighter" readonly line-numbers aria-label="Generated JSON" />
+                            <v-btn ref="editJsonButton" text @click="startJsonEdit()">Edit JSON</v-btn>
+                            <v-btn text :disabled="!output" @click="copyJson">Copy JSON</v-btn>
+                        </template>
                     </v-card-text>
                 </v-card>
             </v-col>
         </v-row>
-        <v-dialog v-model="importOpen" max-width="640">
-            <v-card>
-                <v-card-title>Import ScreenCall</v-card-title>
-                <v-card-text>
-                    <prism-editor v-model="importSource" class="editor screen-json" :highlight="highlighter" line-numbers
-                        aria-label="Screen JSON or WebSocket message" @input="importError = ''" />
-                    <v-alert v-if="importError" dense text type="error" class="mt-2">{{ importError }}</v-alert>
-                </v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn text @click="importOpen = false">Cancel</v-btn>
-                    <v-btn color="primary" @click="applyImport">Import</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
     </div>
 </template>
 
@@ -361,9 +356,10 @@ export default {
                 { name: 'Amber', value: '#FFC107' }, { name: 'Green', value: '#69F094' },
                 { name: 'Blue', value: '#50B8FF' }, { name: 'Purple', value: '#D19AFF' },
             ],
-            importOpen: false,
-            importSource: '',
-            importError: '',
+            editingJson: false,
+            editingFlowCopy: false,
+            jsonSource: '',
+            jsonError: '',
             formats: [
                 { text: 'Screen payload (HTTP / MQTT)', value: 'screen' },
                 { text: 'WebSocket message with hold', value: 'websocket' },
@@ -518,8 +514,7 @@ export default {
     },
     mounted() {
         if (typeof this.$route.params.flowImport === 'string') {
-            this.importSource = this.$route.params.flowImport;
-            this.importOpen = true;
+            this.startJsonEdit(this.$route.params.flowImport);
         }
         document.addEventListener('visibilitychange', this.syncPreviewVisibility);
         this.restartAnimation();
@@ -853,23 +848,35 @@ export default {
             }
             this.draft.screen = { ...this.screen, switchAnimation };
         },
-        openImport() {
-            this.importSource = '';
-            this.importError = '';
-            this.importOpen = true;
+        startJsonEdit(flowSource) {
+            this.jsonSource = flowSource ?? this.output;
+            this.editingFlowCopy = flowSource !== undefined;
+            this.editingJson = true;
+            this.$nextTick(() => this.$refs.jsonEditor?.$el.querySelector('textarea')?.focus());
         },
-        applyImport() {
+        endJsonEdit() {
+            this.editingJson = false;
+            this.jsonSource = '';
+            this.jsonError = '';
+            this.$nextTick(() => this.$refs.editJsonButton?.$el.focus());
+        },
+        applyJsonEdit() {
             try {
-                const { screen, envelope } = importScreenCall(this.importSource);
+                const { screen, envelope } = importScreenCall(this.jsonSource);
+                const defaultDuration = this.editingFlowCopy ? 5000 : this.draft.duration;
+                const duration = envelope && 'forcedDuration' in envelope ? envelope.forcedDuration : defaultDuration;
+                if (envelope && !isDuration(duration)) {
+                    throw new Error('Enter a whole duration from 0 to 2147483647 ms.');
+                }
                 this.$refs.bitmapGallery?.cancel();
                 this.$refs.animationGallery?.cancel();
                 this.draft.screen = screen;
-                this.draft.envelope = envelope;
-                this.draft.duration = envelope && 'forcedDuration' in envelope ? envelope.forcedDuration : 5000;
+                this.draft.envelope = envelope || (this.editingFlowCopy ? null : this.draft.envelope);
+                this.draft.duration = duration;
                 this.draft.format = envelope ? 'websocket' : 'screen';
-                this.importOpen = false;
+                this.endJsonEdit();
             } catch (error) {
-                this.importError = error instanceof SyntaxError ? 'Invalid JSON.' : error.message;
+                this.jsonError = error instanceof SyntaxError ? 'Invalid JSON.' : error.message;
             }
         },
         async copyJson() {

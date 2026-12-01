@@ -67,10 +67,13 @@
 .theme--dark .text--secondary { color: rgba(255, 255, 255, .75) !important; }
 .theme--light .text--secondary { color: rgba(0, 0, 0, .68) !important; }
 .app-page canvas { max-width: 100%; }
+.matrix-frame,
 .matrix-canvas {
     border: 2px solid gray;
     padding: 1px;
     border-radius: 5px;
+}
+.matrix-canvas {
     max-width: 100%;
     height: auto;
 }

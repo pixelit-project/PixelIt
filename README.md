@@ -205,6 +205,13 @@ Boolean `sleepScreenAktiv` setting; deploy the WebUI bundle with that firmware.
 The switch uses the existing configuration save and adds no polling or requests.
 Document the setting in external PixelIt.Docs with the stable firmware release.
 
+## JSON Designer
+
+Select **Edit JSON** to change the generated JSON or paste a screen payload or
+WebSocket message.
+Select **Apply JSON** to update the screen blocks and matrix preview, or
+**Cancel** to return to the saved draft.
+
 ## Flow Gallery
 
 Open **Flow Gallery** from the navigation to browse and export reusable screens

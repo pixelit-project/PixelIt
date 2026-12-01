@@ -31,15 +31,19 @@
                         </div>
                     </div>
                     <div class="wide-editor-scroll">
-                    <div class="pixel-editor" :class="{ 'pixel-editor-wide': pixelMode === 1 }" role="group" :aria-label="canvasWidth + ' by 8 pixel editor'"
-                        @pointerdown="startPaintStroke" @pointermove="continuePaintStroke" @pointerup="endPaintStroke"
-                        @pointercancel="endPaintStroke" @lostpointercapture="endPaintStroke">
-                        <button v-for="(pixel, index) in frames[selectedFrame]" :key="index" type="button" class="editor-pixel"
-                            :style="{ backgroundColor: pixelColor(pixel) }" :aria-label="'Pixel ' + (index + 1)" :data-pixel-index="index" @click="keyboardPaint($event, index)">
-                            <span v-if="onionSkin && selectedFrame > 0 && pixel === 0" class="onion-pixel"
-                                :style="{ backgroundColor: pixelColor(frames[selectedFrame - 1][index]) }"></span>
-                        </button>
-                    </div>
+                        <div class="matrix-frame editor-frame" :class="{ 'editor-frame-wide': pixelMode === 1 }">
+                            <div class="pixel-editor" :class="{ 'creator-matrix-wide': pixelMode === 1 }" role="group" :aria-label="canvasWidth + ' by 8 pixel editor'"
+                                @pointerdown="startPaintStroke" @pointermove="continuePaintStroke" @pointerup="endPaintStroke"
+                                @pointercancel="endPaintStroke" @lostpointercapture="endPaintStroke">
+                                <button v-for="(pixel, index) in frames[selectedFrame]" :key="index" type="button" class="editor-pixel"
+                                    :aria-label="'Pixel ' + (index + 1)" :data-pixel-index="index" @click="keyboardPaint($event, index)">
+                                    <span class="editor-pixel-color" :style="{ backgroundColor: pixelColor(pixel) }">
+                                        <span v-if="onionSkin && selectedFrame > 0 && pixel === 0" class="onion-pixel"
+                                            :style="{ backgroundColor: pixelColor(frames[selectedFrame - 1][index]) }"></span>
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                     <div class="editor-options">
                         <v-switch v-model="onionSkin" label="Previous frame overlay" :disabled="selectedFrame === 0" dense hide-details class="mt-0"></v-switch>
@@ -67,7 +71,7 @@
                                 @pointermove="overFrame" @pointerup="dropFrame"
                                 @pointercancel="endFrameDrag" @lostpointercapture="endFrameDrag"
                                 :aria-label="'Edit frame ' + (index + 1)" :aria-pressed="selectedFrame === index" @click="selectFrameFromClick(index)">
-                                <span :class="['frame-thumbnail', { 'frame-thumbnail-wide': pixelMode === 1 }]">
+                                <span class="matrix-frame frame-thumbnail" :class="{ 'creator-matrix-wide': pixelMode === 1 }">
                                     <span v-for="(pixel, pixelIndex) in frame" :key="pixelIndex" :style="{ backgroundColor: pixelColor(pixel) }"></span>
                                 </span>
                                 <span class="frame-caption">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -79,7 +83,7 @@
                         </div>
                         <div v-if="draggedFrame !== null" class="frame-tile frame-drag-preview" :class="{ 'frame-tile-wide': pixelMode === 1 }" aria-hidden="true"
                             :style="{ left: frameDragPosition.x + 'px', top: frameDragPosition.y + 'px' }">
-                            <span :class="['frame-thumbnail', { 'frame-thumbnail-wide': pixelMode === 1 }]">
+                            <span class="matrix-frame frame-thumbnail" :class="{ 'creator-matrix-wide': pixelMode === 1 }">
                                 <span v-for="(pixel, pixelIndex) in frames[draggedFrame]" :key="pixelIndex" :style="{ backgroundColor: pixelColor(pixel) }"></span>
                             </span>
                             <span class="frame-caption">{{ String(draggedFrame + 1).padStart(2, '0') }}</span>
@@ -94,7 +98,7 @@
                             </div>
                         </div>
                         <div class="preview-panel">
-                            <div :class="['animation-preview', { 'animation-preview-wide': pixelMode === 1 }]" aria-label="Animation preview">
+                            <div class="matrix-frame animation-preview" :class="{ 'creator-matrix-wide': pixelMode === 1 }" aria-label="Animation preview">
                                 <div v-for="(color, index) in previewBackground" :key="index" :style="{ backgroundColor: color }"></div>
                             </div>
                             <div class="preview-controls">
@@ -210,7 +214,7 @@ export default {
             return this.$store.state.socket.isConnected;
         },
         previewBackground() {
-            return this.frames[this.playing ? this.previewFrame : this.selectedFrame].map(rgb565ToHex);
+            return this.frames[this.playing ? this.previewFrame : this.selectedFrame].map(pixelColorFull);
         },
     },
     watch: {
@@ -220,7 +224,7 @@ export default {
         array8x32String(value) { this.importFrames(value, 1); },
     },
     methods: {
-        pixelColor: rgb565ToHex,
+        pixelColor: pixelColorFull,
         frameLimitFor(mode) {
             const limits = this.$store.state.animationLimits || { frames: 28, pixels: 1792 };
             return Math.min(limits.frames, Math.floor(limits.pixels / (mode === 0 ? 64 : 256)));
@@ -621,16 +625,6 @@ function rgb888ToRgb565(rgbArray) {
     return ((rgbArray.r & 0xf8) << 8) + ((rgbArray.g & 0xfc) << 3) + (rgbArray.b >> 3);
 }
 
-function rgb565ToHex(rgb565) {
-    const red = ((rgb565 >> 11) & 0x1f) << 3;
-    const green = ((rgb565 >> 5) & 0x3f) << 2;
-    const blue = (rgb565 & 0x1f) << 3;
-
-    return `#${[red, green, blue]
-        .map((value) => value.toString(16).padStart(2, '0'))
-        .join('')}`;
-}
-
 function hexToRgb(hex) {
     if (/^#[a-f\d]{8}$/i.test(hex)) hex = hex.slice(0, 7);
     const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
@@ -649,25 +643,26 @@ function hexToRgb(hex) {
 }
 </script>
 <style scoped>
-.pixel-editor {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
+.editor-frame {
     width: 100%;
     max-width: 323px;
-    aspect-ratio: 1;
     margin: auto;
-    border: 1px solid #666;
+}
+.wide-editor-scroll { overflow-x: auto; }
+.editor-frame-wide {
+    max-width: 803px;
+    min-width: 640px;
+}
+.pixel-editor {
     touch-action: none;
     user-select: none;
 }
-.wide-editor-scroll { overflow-x: auto; }
-.pixel-editor-wide {
-    max-width: 803px;
-    min-width: 640px;
-    grid-template-columns: repeat(32, 1fr);
-    aspect-ratio: 4;
+.editor-pixel { position: relative; min-width: 0; }
+.editor-pixel-color {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
 }
-.editor-pixel { position: relative; border: 1px solid #555; min-width: 0; }
 .editor-pixel:focus-visible { outline: 2px solid white; outline-offset: -3px; z-index: 1; }
 .onion-pixel { position: absolute; inset: 0; opacity: .3; pointer-events: none; }
 .editor-tools, .editor-options { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -730,19 +725,35 @@ function hexToRgb(hex) {
     box-shadow: 0 0 0 1px var(--v-primary-base, #1976d2);
     background: rgba(128, 128, 128, .08);
 }
+.pixel-editor,
 .frame-thumbnail,
 .animation-preview {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(8, 1fr);
-    overflow: hidden;
-    background: #000;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+    aspect-ratio: 1;
+    background: #222;
 }
-.frame-thumbnail { width: 60px; height: 60px; border-radius: 3px; }
+.creator-matrix-wide {
+    grid-template-columns: repeat(32, minmax(0, 1fr));
+    aspect-ratio: 4;
+}
+.editor-pixel-color,
+.frame-thumbnail > span,
+.animation-preview > div {
+    /* Match the Liveview's 12 painted units per 13-unit cell. */
+    transform: scale(calc(12 / 13));
+}
+.frame-thumbnail,
+.animation-preview {
+    overflow: hidden;
+    box-sizing: content-box;
+}
+.frame-thumbnail { width: 54px; }
 .frame-tile-wide { flex-basis: 140px; }
-.frame-thumbnail-wide { width: 124px; height: 31px; grid-template-columns: repeat(32, 1fr); }
+.frame-thumbnail.creator-matrix-wide { width: 118px; }
 .frame-drag-preview.frame-tile-wide { width: 140px; }
-.animation-preview.animation-preview-wide { width: 224px; height: 56px; grid-template-columns: repeat(32, 1fr); }
+.animation-preview.creator-matrix-wide { width: min(218px, calc(100% - 6px)); }
 .frame-caption { display: block; margin-top: 6px; font-size: 11px; font-weight: 600; }
 .frame-add { display: flex; flex-direction: column; align-items: center; justify-content: center; border-style: dashed; }
 .frame-add:disabled { opacity: .4; cursor: default; }
@@ -759,7 +770,7 @@ function hexToRgb(hex) {
     border-radius: 12px;
     background: rgba(128, 128, 128, .05);
 }
-.animation-preview { width: 112px; height: 112px; flex-shrink: 0; border-radius: 4px; }
+.animation-preview { width: 106px; flex-shrink: 0; }
 .preview-controls { min-width: 0; }
 .creator-footer {
     flex-wrap: wrap;
@@ -778,7 +789,7 @@ function hexToRgb(hex) {
 .bitmap-data { font-family: monospace; }
 @media (max-width: 400px) {
     .preview-panel { gap: 12px; padding: 12px; flex-wrap: wrap; }
-    .animation-preview { width: 88px; height: 88px; }
+    .animation-preview { width: 82px; }
     .studio-heading { flex-wrap: wrap; }
 }
 #art,
