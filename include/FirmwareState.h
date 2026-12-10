@@ -191,7 +191,6 @@ extern PixelItESP32WebServer server;
 extern HTTPUpdateServer httpUpdater;
 #endif
 extern Liveview liveview;
-extern String currentScreenJsonBuffer;
 extern PixelItWebSockets webSocket;
 extern DFPlayerMini_Fast mp3Player;
 extern SoftwareSerial *softSerial;
@@ -209,6 +208,7 @@ extern String deviceID;
 extern String matrixTempCorrection;
 extern bool sleepMode;
 extern bool sleepScreenAktiv;
+extern bool restoreScreenOnWake;
 extern bool sleepAnimationActive;
 extern uint32_t sleepAnimationStarted;
 extern uint8_t sleepAnimationStep;

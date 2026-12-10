@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+-   Show the system clock when waking from sleep mode, with an option to restore the last screen.
 -   Show the most common and latest firmware versions in the WebUI statistics.
 
 ### 3.2.0 (2026-12-01)

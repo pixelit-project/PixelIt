@@ -698,7 +698,7 @@ void ServiceDisplayFrames()
 {
     if (firmwareUpdateDisplayActive) return;
     ServiceSleepAnimation();
-    if (sleepMode || ServiceScreenTransition())
+    if (sleepMode || forceClock || ServiceScreenTransition())
         return;
     if (animateBMPAktivLoop && millis() - animateBMPPrevMillis >= animateBMPDelay)
     {

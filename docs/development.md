@@ -2172,8 +2172,8 @@ The constrained-largest-block path also has deterministic host coverage.
 `sleepScreenAktiv` is a persisted Boolean setting, defaulting to `true` for
 existing and new installations. Set it to `false` through the existing config
 endpoint or WebSocket config command to enter sleep immediately, without zZz,
-delays or fade-out. All sleep entry points share this setting; wake behavior
-and the `sleepMode` command are unchanged. Invalid non-Boolean values are ignored.
+delays or fade-out. All sleep entry points share this setting. Invalid
+non-Boolean values are ignored.
 GetConfig includes the active default even before an old config file is saved.
 
 The enabled animation is serviced by `ServiceDisplayFrames()` while sleep mode
@@ -2206,6 +2206,28 @@ with the firmware. External PixelIt.Docs
 `src/api.md` needs the config field, default and Sleep Mode behavior at stable
 release. Its stable baseline could not be verified during this change.
 Node-RED and PixelIt.API need no changes: existing sleep commands are unchanged.
+
+### Screen on wake (unreleased)
+
+Waking via a button or `{"sleepMode": false}` defaults to the system clock,
+even with Clock Auto Fallback disabled. The WebUI option **Restore screen shown
+before sleep** sets the persisted Boolean `restoreScreenOnWake`, which defaults to
+`false` in existing and new configurations. Wake clears the previous screen's
+force duration. Send fresh screen content in a separate request. Wake commands
+can still carry control fields such as brightness.
+
+With restoration enabled, sleep entry captures the current non-clock LED
+frame in a bounded RGB buffer (768 bytes on the 32×8 matrix). Wake restores the
+frame and lets existing text and bitmap animation state resume. The fallback
+timer starts again on wake. If Clock Auto Fallback already showed the clock
+when sleep began, wake redraws the clock using the current time. Wake also
+shows the clock if no snapshot is available, including on allocation failure.
+The buffer exists only between sleep entry and wake. Screen requests no
+longer store or reparse JSON for wake.
+
+Deploy the matching firmware and WebUI together. Update the Sleep Mode section
+in PixelIt.Docs `src/api.md` for the matching stable release. Node-RED and
+PixelIt.API require no code changes.
 
 ### Designated-device sleep candidate OTA — 2026-11-16
 

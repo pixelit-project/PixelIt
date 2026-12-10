@@ -58,6 +58,7 @@ void SaveConfig()
     json["clockDrawWeekDays"] = clockDrawWeekDays;
     json["scrollTextDefaultDelay"] = scrollTextDefaultDelay;
     json["sleepScreenAktiv"] = sleepScreenAktiv;
+    json["restoreScreenOnWake"] = restoreScreenOnWake;
     json["bootScreenAktiv"] = bootScreenAktiv;
     json["bootScreenStyle"] = bootScreenStyle == 1 ? "classic" : "logo";
     json["wifiScreenAktiv"] = wifiScreenAktiv;
@@ -327,6 +328,11 @@ void SetConfigVariables(JsonObject &json)
         sleepScreenAktiv = json["sleepScreenAktiv"].as<bool>();
     }
 
+    if (json["restoreScreenOnWake"].is<bool>())
+    {
+        restoreScreenOnWake = json["restoreScreenOnWake"].as<bool>();
+    }
+
     if (json.containsKey("bootScreenAktiv"))
     {
         bootScreenAktiv = json["bootScreenAktiv"].as<bool>();
@@ -548,9 +554,10 @@ String GetConfig()
             return "{}";
         }
 
-        if (!root.set("sleepScreenAktiv", sleepScreenAktiv))
+        if (!root.set("sleepScreenAktiv", sleepScreenAktiv) ||
+            !root.set("restoreScreenOnWake", restoreScreenOnWake))
         {
-            Log(F("GetConfig"), F("Insufficient memory for sleep screen setting"));
+            Log(F("GetConfig"), F("Insufficient memory for sleep settings"));
             return "{}";
         }
 

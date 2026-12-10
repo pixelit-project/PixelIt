@@ -2,6 +2,7 @@
 #include "Tools.h"
 #include "Webinterface.h"
 #include "PixelItHttpBody.h"
+#include <new>
 
 namespace
 {
@@ -343,14 +344,22 @@ void ServiceSleepAnimation()
     matrix->show();
 }
 
-void SleepScreen(bool startSleep, bool forceClockOnWake)
+void SleepScreen(bool startSleep)
 {
+    static CRGB *sleepFrame = nullptr;
     CancelScreenTransition();
     if (startSleep && sleepAnimationActive) return;
     sleepAnimationActive = false;
     if (startSleep)
     {
         Log(F("SleepScreen"), F("Sleeping..."));
+        // The clock is redrawn on wake. Only non-clock screens need a snapshot.
+        if (restoreScreenOnWake && !sleepFrame && !clockAktiv && !forceClock && !firmwareUpdateDisplayActive)
+        {
+            sleepFrame = new (std::nothrow) CRGB[MATRIX_WIDTH * MATRIX_HEIGHT];
+            if (sleepFrame)
+                memcpy(sleepFrame, leds, sizeof(leds));
+        }
         if (sleepScreenAktiv && !firmwareUpdateDisplayActive)
         {
             sleepAnimationStarted = static_cast<uint32_t>(millis());
@@ -369,12 +378,25 @@ void SleepScreen(bool startSleep, bool forceClockOnWake)
     else
     {
         Log(F("SleepScreen"), F("Waking up..."));
+        const bool restoreFrame = restoreScreenOnWake && sleepFrame && !firmwareUpdateDisplayActive;
         if (!firmwareUpdateDisplayActive)
         {
-            matrix->clear();
             matrix->setBrightness(currentMatrixBrightness);
+            if (restoreFrame)
+            {
+                memcpy(leds, sleepFrame, sizeof(leds));
+                lastScreenMessageMillis = millis();
+                matrix->show();
+            }
+            else
+            {
+                matrix->clear();
+            }
         }
-        forceClock = forceClockOnWake;
+        delete[] sleepFrame;
+        sleepFrame = nullptr;
+        forcedScreenIsActiveUntil = 0;
+        forceClock = !restoreFrame;
     }
 }
 
@@ -410,7 +432,7 @@ void HandleAndSendButtonPress(uint button, bool state)
     if (btnAction[button] == btnAction_ToggleSleepMode)
     {
         sleepMode = !sleepMode;
-        SleepScreen(sleepMode, true);
+        SleepScreen(sleepMode);
     }
     if (btnAction[button] == btnAction_GotoClock)
     {

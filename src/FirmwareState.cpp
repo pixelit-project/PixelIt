@@ -147,7 +147,6 @@ HTTPUpdateServer httpUpdater;
 #endif
 Liveview liveview;
 // Store last frame (serializated)
-String currentScreenJsonBuffer;
 
 PixelItWebSockets webSocket(81);
 DFPlayerMini_Fast mp3Player;
@@ -170,6 +169,7 @@ String matrixTempCorrection = "default";
 // System Vars
 bool sleepMode = false;
 bool sleepScreenAktiv = true;
+bool restoreScreenOnWake = false;
 bool sleepAnimationActive = false;
 uint32_t sleepAnimationStarted = 0;
 uint8_t sleepAnimationStep = 255;

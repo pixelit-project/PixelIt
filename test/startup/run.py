@@ -21,6 +21,7 @@ program = r'''
 #include <cstdint>
 #include <cstring>
 #include <algorithm>
+#include <new>
 #include "UpdateVisuals.h"
 #define PROGMEM
 #define pgm_read_byte(p) (*(p))
@@ -71,6 +72,8 @@ struct Matrix {
 } display;
 Matrix *matrix=&display;
 bool wifiScreenAktiv=true, forceClock=false, sleepScreenAktiv=true;
+unsigned long forcedScreenIsActiveUntil=0, lastScreenMessageMillis=0;
+bool restoreScreenOnWake=false, clockAktiv=false;
 bool sleepMode=false, sleepAnimationActive=false, firmwareUpdateDisplayActive=false;
 uint32_t sleepAnimationStarted=0, fakeMillis=0;
 uint8_t sleepAnimationStep=255;
@@ -128,11 +131,11 @@ int main() {
         delayTotal=0; display.sleepCheck=true;
         sleepMode=true; fakeMillis=0;
         const int beforeSleep=display.prints;
-        SleepScreen(true,false);
+        SleepScreen(true);
         assert(delayTotal==0 && sleepAnimationActive && display.prints==beforeSleep+1);
         const int initialShows=display.shows;
         fakeMillis=199; ServiceSleepAnimation(); assert(display.shows==initialShows);
-        SleepScreen(true,false); assert(sleepAnimationStarted==0); // Duplicate does not restart.
+        SleepScreen(true); assert(sleepAnimationStarted==0); // Duplicate does not restart.
         fakeMillis=200; ServiceSleepAnimation(); assert(display.prints==beforeSleep+3);
         fakeMillis=400; ServiceSleepAnimation(); assert(display.prints==beforeSleep+6);
         fakeMillis=900; ServiceSleepAnimation();
@@ -151,34 +154,62 @@ int main() {
         assert(!sleepAnimationActive && display.brightness==0 && delayTotal==0);
 
         // Late service skips overdue steps and emits at most one LED frame.
-        fakeMillis=2000; SleepScreen(true,false);
+        fakeMillis=2000; SleepScreen(true);
         const int beforeLate=display.shows;
         fakeMillis=3500; ServiceSleepAnimation(); assert(display.shows==beforeLate+1);
-        sleepMode=false; SleepScreen(false,true);
+        sleepMode=false; SleepScreen(false);
         const int afterWake=display.shows;
         fakeMillis=5000; ServiceSleepAnimation();
         assert(!sleepAnimationActive && forceClock && display.brightness==128 && display.shows==afterWake);
 
         // Unsigned elapsed time remains correct across millis() wraparound.
-        sleepMode=true; fakeMillis=0xffffff80u; SleepScreen(true,false);
+        sleepMode=true; fakeMillis=0xffffff80u; SleepScreen(true);
         fakeMillis+=200; ServiceSleepAnimation(); assert(sleepAnimationStep==1);
         firmwareUpdateDisplayActive=true;
         const int beforeUpdate=display.shows;
         ServiceSleepAnimation(); assert(!sleepAnimationActive && display.shows==beforeUpdate);
-        SleepScreen(true,false); SleepScreen(false,false);
+        SleepScreen(true); SleepScreen(false);
         assert(display.shows==beforeUpdate);
         firmwareUpdateDisplayActive=false;
         sleepScreenAktiv=false;
         delayTotal=0;
         const int printsBeforeSleep=display.prints, showsBeforeSleep=display.shows;
         matrix->setBrightness(128);
-        SleepScreen(true,false);
+        SleepScreen(true);
         assert(delayTotal==0 && display.brightness==0);
         assert(display.prints==printsBeforeSleep && display.shows==showsBeforeSleep+1);
         for(auto &pixel:leds) assert(pixel.r==0 && pixel.g==0 && pixel.b==0);
-        sleepMode=false; SleepScreen(false,false); assert(!forceClock);
+        sleepMode=false;
+        forceClock=false;
+        forcedScreenIsActiveUntil=fakeMillis+1000;
+        SleepScreen(false);
+        assert(forceClock && forcedScreenIsActiveUntil==0);
+
+        // Opt in before sleep to restore the current frame at the new brightness.
+        restoreScreenOnWake=true;
+        forceClock=false;
+        leds[19].r=12; leds[19].g=78; leds[19].b=194;
+        sleepMode=true;
+        SleepScreen(true);
+        assert(display.pixel(19,0)==0);
+        const int beforeRestore=display.shows;
+        fakeMillis+=1000;
+        sleepMode=false;
+        SleepScreen(false);
+        assert(!forceClock && lastScreenMessageMillis==fakeMillis);
+        assert(display.shows==beforeRestore+1 && display.brightness==128);
+        assert(leds[19].r==12 && leds[19].g==78 && leds[19].b==194);
+
+        // A clock already shown by fallback is redrawn on wake.
+        clockAktiv=true;
+        sleepMode=true;
+        SleepScreen(true);
+        sleepMode=false;
+        SleepScreen(false);
+        assert(forceClock && clockAktiv);
+        clockAktiv=false;
+        restoreScreenOnWake=false;
         sleepScreenAktiv=true;
-        SleepScreen(false,true); assert(forceClock);
         connectingTextPlaced=false;
         ShowConnectingScreen();checkCenter();
         assert(tickerMs==60 && tickerFn==ConnectingAnimationTick);

@@ -45,17 +45,7 @@ void CreateFrames(JsonObject &json, int forceDuration)
             // Update sleep mode
             sleepMode = newSleepMode;
 
-            // Display sleepscreen
-            SleepScreen(sleepMode, false);
-
-            // Restore last frame if sleep mode is disabled
-            if (sleepMode == false && currentScreenJsonBuffer.length() > 0)
-            {
-                DynamicJsonBuffer jsonBuffer;
-                JsonObject &tmpJson = jsonBuffer.parseObject(currentScreenJsonBuffer);
-                CreateFrames(tmpJson);
-                return;
-            }
+            SleepScreen(sleepMode);
         }
     }
 
@@ -196,6 +186,8 @@ void CreateFrames(JsonObject &json, int forceDuration)
 
         const bool hasContent = json.containsKey("bitmap") || json.containsKey("bitmaps") || json.containsKey("text") || json.containsKey("bar") || json.containsKey("bars") || json.containsKey("bitmapAnimation");
         const bool changesDisplay = hasContent || json.containsKey("clock");
+        if (changesDisplay)
+            forceClock = false;
         if (hasContent)
         {
             lastScreenMessageMillis = millis();
@@ -357,19 +349,6 @@ void CreateFrames(JsonObject &json, int forceDuration)
             withBMP = false;
         }
 
-        // Restore withBMP from (stored) message
-        if (json.containsKey("withBMPRestore"))
-        {
-            withBMP = json["withBMPRestore"];
-            DrawCachedBitmap();
-        }
-
-        // Restore a animateBMPAktivLoop from (stored) message
-        if (json.containsKey("animateBMPAktivLoopRestore"))
-        {
-            animateBMPAktivLoop = json["animateBMPAktivLoopRestore"];
-        }
-
         if (bitmapCount || json.containsKey("bitmapAnimation"))
             BeginBitmapSnapshot(compositeBitmap);
 
@@ -510,19 +489,6 @@ void CreateFrames(JsonObject &json, int forceDuration)
     if (forceDuration > 0 && (json.containsKey("bitmap") || json.containsKey("bitmaps") || json.containsKey("text") || json.containsKey("bar") || json.containsKey("bars") || json.containsKey("bitmapAnimation")))
     {
         forcedScreenIsActiveUntil = millis() + forceDuration;
-    }
-
-    if (!json.containsKey("sleepMode") && !sleepMode)
-    {
-        // Store last frame
-
-        json.remove("bitmap");
-        json.remove("bitmaps");
-        json.remove("bitmapAnimation");
-        json["withBMPRestore"] = withBMP;
-        json["animateBMPAktivLoopRestore"] = animateBMPAktivLoop;
-        currentScreenJsonBuffer = "";
-        json.printTo(currentScreenJsonBuffer);
     }
 
     if (sendMatrixInfo)

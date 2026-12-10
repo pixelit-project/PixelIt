@@ -48,7 +48,7 @@ void HandleGetAnimationInfo();
 void HandleGetMatrixInfo();
 void HandelWifiConfigReset();
 void HandleFactoryReset();
-void SleepScreen(bool startSleep, bool forceClockOnWake);
+void SleepScreen(bool startSleep);
 void ServiceSleepAnimation();
 void HandleAndSendButtonPress(uint button, bool state);
 void callback(char *topic, byte *payload, unsigned int length);
