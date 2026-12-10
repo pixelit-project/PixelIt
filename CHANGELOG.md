@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+-   Show the most common and latest firmware versions in the WebUI statistics.
+
 ### 3.2.0 (2026-12-01)
 
 -   (o0shojo0o) Keep ESP32 WebUI controls responsive while Liveview is active.
