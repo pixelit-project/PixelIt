@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+-   Refresh animated gradients between icon frames when timing allows.
+
 ### 3.2.1 (2026-12-10)
 
 -   Show the system clock when waking from sleep mode, with an option to restore the last screen.

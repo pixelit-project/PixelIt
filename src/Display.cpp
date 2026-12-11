@@ -549,9 +549,17 @@ void StopScreenColorAnimations()
 
 void ServiceScreenColorAnimations(uint32_t now)
 {
-    // Bitmap playback owns its frame budget and paints the overlay on its own frames.
-    if (animateBMPAktivLoop)
-        return;
+    const bool betweenIconFrames = animateBMPAktivLoop;
+    if (betweenIconFrames)
+    {
+        // Leave time for two LED attempts (about 16 ms on 32x8) and rendering.
+        // Icon frames keep priority and their normal LED retry budget.
+        constexpr unsigned long refreshBudgetMs = 25;
+        const unsigned long elapsed = now - animateBMPPrevMillis;
+        if (scrollTextAktivLoop || elapsed >= animateBMPDelay ||
+            animateBMPDelay - elapsed < refreshBudgetMs)
+            return;
+    }
 
     const bool barsChanged = RedrawMovingBars(now);
     const bool textDue = scrollColors.cycleMs && now - colorFrameLast >= colorFrameIntervalMs;
@@ -565,7 +573,15 @@ void ServiceScreenColorAnimations(uint32_t now)
 
     const bool textChanged = textDue && RedrawAnimatedText(now);
     if (barsChanged || textChanged)
+    {
+#if defined(ESP8266)
+        ledColorRefresh = betweenIconFrames;
+#endif
         ShowScreenContentFrame();
+#if defined(ESP8266)
+        ledColorRefresh = false;
+#endif
+    }
 }
 
 namespace

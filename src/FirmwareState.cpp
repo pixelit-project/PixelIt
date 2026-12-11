@@ -240,6 +240,9 @@ std::unique_ptr<uint16_t[]> animationBmpList;
 size_t animationBmpPixels = 64;
 size_t animationBmpCount = 0;
 bool animateBMPAktivLoop = false;
+#if defined(ESP8266)
+bool ledColorRefresh = false;
+#endif
 unsigned long animateBMPPrevMillis = 0;
 unsigned long animationLastRenderedMillis = 0;
 unsigned long animationMaxFrameGap = 0;

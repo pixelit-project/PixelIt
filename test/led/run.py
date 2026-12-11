@@ -72,6 +72,7 @@ const unsigned reset=85, deadline=85;
 #else
 #include "PixelItLED.h"
 const unsigned reset=300, deadline=40;
+bool ledColorRefresh = false;
 #endif
 struct TestController : PixelItLEDController<4> {
  void send() { PixelController<GRB> pixels; showPixels(pixels); }
@@ -96,6 +97,17 @@ int main() {
  assert(highs==17*24);
  assert(waits.size()==17);
  for (unsigned wait : waits) assert(wait==reset);
+#ifndef TEST_BASELINE
+ cycles=highs=_frame_cnt=_retry_cnt=0; waits.clear();
+ remainingInterrupts=100;
+ ledColorRefresh = true;
+ controller.send();
+ assert(_frame_cnt==0 && _retry_cnt==1);
+ assert(highs==2*24 && waits.size()==2);
+ ledColorRefresh = false;
+ controller.send();
+ assert(_frame_cnt==0 && _retry_cnt==17);
+#endif
 }
 '''
 with tempfile.TemporaryDirectory() as directory:

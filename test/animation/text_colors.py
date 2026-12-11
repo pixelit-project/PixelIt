@@ -9,6 +9,7 @@ source = (root / "src/Display.cpp").read_text()
 renderer = source[source.index("namespace\n{"):source.index("} // namespace") + len("} // namespace")]
 bar_state = source[source.index("constexpr uint32_t colorFrameIntervalMs"):source.index("uint32_t colorPhaseStart")]
 bar_renderer = source[source.index("void DrawScreenBar"):source.index("void DrawTextHelper")]
+color_service = source[source.index("void ServiceScreenColorAnimations"):source.index("\nnamespace", source.index("void ServiceScreenColorAnimations"))]
 matrix_header = (root / "include/TextGradientMatrix.h").read_text()
 matrix_class = matrix_header[matrix_header.index("class TextGradientMatrix"):]
 json_include = next((root / ".pio/libdeps").glob("*/ArduinoJson/src"))
@@ -82,6 +83,18 @@ struct FastLED_NeoMatrix {
 matrix_instance = "TextGradientMatrix display; TextGradientMatrix *matrix = &display;\n"
 bar_stubs = r"""
 bool scrollTextAktivLoop = false, clockAktiv = false;
+bool animateBMPAktivLoop = false, ledColorRefresh = false;
+bool animatedTextVisible = false;
+unsigned long animateBMPDelay = 300, animateBMPPrevMillis = 1500;
+unsigned colorFrames = 0;
+uint32_t colorFrameLast = 0;
+bool RedrawAnimatedText(uint32_t) { return false; }
+void DrawScrollingTextFrame(int, bool) {}
+int animatedTextX = 0;
+void ShowScreenContentFrame() {
+    assert(ledColorRefresh == animateBMPAktivLoop);
+    ++colorFrames;
+}
 uint32_t millis() { return 1000; }
 void HEXtoRGB(String hex, uint8_t &r, uint8_t &g, uint8_t &b) {
     const auto rgb = strtoul(hex.c_str() + 1, nullptr, 16);
@@ -228,6 +241,17 @@ int main() {
     clockAktiv = true;
     assert(!RedrawMovingBars(2000));
     clockAktiv = false;
+    animateBMPAktivLoop = true;
+    ServiceScreenColorAnimations(1559);
+    assert(colorFrames == 0);
+    ServiceScreenColorAnimations(1560);
+    assert(colorFrames == 1 && !ledColorRefresh);
+    ServiceScreenColorAnimations(1776);
+    ServiceScreenColorAnimations(1800);
+    assert(colorFrames == 1 && animateBMPPrevMillis == 1500);
+    ServiceScreenColorAnimations(1775);
+    assert(colorFrames == 2);
+    animateBMPAktivLoop = false;
     scrollTextAktivLoop = true;
     assert(!RedrawMovingBars(2000));
 
@@ -247,8 +271,8 @@ int main() {
 with tempfile.TemporaryDirectory() as temp:
     cpp = Path(temp) / "text_colors.cpp"
     binary = Path(temp) / "text_colors"
-    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state + bar_renderer + checks)
-    subprocess.run([shutil.which("clang++") or "c++", "-std=c++17", "-I", str(json_include),
+    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state + bar_renderer + color_service + checks)
+    subprocess.run([shutil.which("clang++") or "c++", "-std=c++17", "-DESP8266", "-I", str(json_include),
                     str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print("Text and bar color parsing and rendering tests passed")

@@ -2299,9 +2299,11 @@ scrolling overrides as RGB565 with a presence mask in fixed storage. It uses
 the same glyph rendering and LED submission path. Directional glyph draws use
 a stack palette of at most 39 RGB565 entries on the 32×8 display and add no
 pixel buffer or per-frame heap allocation. Motion reuses the scrolling text
-storage and requests at most one extra color refresh every 60 ms. Bitmap
-animation suppresses those extra refreshes. Static text is recolored on the
-bitmap frame and scrolling text takes the current phase on its scroll frame.
+storage and requests at most one extra color refresh every 60 ms. Stationary
+text and bars can refresh between bitmap frames when at least 25 ms remain
+before the next bitmap frame. The ESP8266 permits one retry for those optional
+refreshes and retains the normal retry budget for bitmap frames. Scrolling text
+takes the current phase on its scroll frame.
 A new screen or clock fallback stops the effect. Run `python3 test/animation/text_colors.py`
 for direction, clipping, scroll offset and override coverage. Check scroll frame intervals and ESP8266 free heap
 and largest block on a device with concurrent traffic before release.
@@ -2346,7 +2348,7 @@ The renderer visits at most 32 pixels per line and tracks only visible
 animated pixels, with a byte of ownership per matrix pixel and fixed
 descriptors for 32 effects. Later lines, bitmaps and text cover those pixels
 in the existing layer order. The 60 ms refresh limit shares LED submissions
-with text color motion and reuses bitmap animation frames. Scrolling text
+with text color motion and also applies between bitmap frames. Scrolling text
 retains its existing composition, which omits lines on scroll frames.
 There are no per-frame allocations or additional RGB buffers.
 
