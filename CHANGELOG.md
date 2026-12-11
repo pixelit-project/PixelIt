@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+### 3.2.2 (2026-12-11)
+
 -   (o0shojo0o) Refresh animated gradients between icon frames when timing allows.
 
 ### 3.2.1 (2026-12-10)
