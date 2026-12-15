@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+### 3.2.3 (2026-12-15)
+
 -   Smooth out text and bar gradients while icons and text animate.
 -   Draw bars above bitmap icons.
 -   Match JSON Designer previews to the new bar layer order.
