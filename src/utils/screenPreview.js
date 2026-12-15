@@ -205,15 +205,13 @@ export function renderScreen(screen, layout, scrollX = null, frame = 0, phase = 
         const animation = screen.bitmapAnimation;
         images.push({ ...animation, size: animationSize(animation), data: animation.data[frame] });
     }
-    if (scrollX === null) {
-        let movingLines = 0;
-        for (const line of lines) {
-            if (!isLine(line)) continue;
-            const animated = textColorCycleDuration(line) && ++movingLines <= 32;
-            const lineColor = previewLineColors(line, elapsed, animated);
-            for (const [x, y, index] of linePixels(line)) plot(x, y, lineColor(x, y, index));
-        }
-        images.forEach(bitmap);
+    images.forEach(bitmap);
+    let movingLines = 0;
+    for (const line of lines) {
+        if (!isLine(line)) continue;
+        const animated = textColorCycleDuration(line) && ++movingLines <= 32;
+        const lineColor = previewLineColors(line, elapsed, animated);
+        for (const [x, y, index] of linePixels(line)) plot(x, y, lineColor(x, y, index));
     }
     if (screen.text) {
         const textColor = previewTextColors(screen.text, layout.dots, phase);
@@ -222,10 +220,6 @@ export function renderScreen(screen, layout, scrollX = null, frame = 0, phase = 
             if (scrollX !== null && x < layout.left) continue;
             plot(x, y, textColor(column, y, index));
         }
-    }
-    if (scrollX !== null) {
-        if (screen.bitmapAnimation) bitmap(images[images.length - 1]);
-        else images.forEach(bitmap);
     }
     return pixels;
 }

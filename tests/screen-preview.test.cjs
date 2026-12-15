@@ -38,7 +38,7 @@ assert.equal(layoutText({ ...text, textString: '😀A' }).width, 10);
 
 const bitmap = { data: [0xf800], size: { width: 1, height: 1 }, position: { x: 4, y: 1 } };
 assert.equal(renderScreen({ text, bitmap }, layout)[36], 65535);
-assert.equal(renderScreen({ text, bitmap }, layout, 4)[36], 0xf800);
+assert.equal(renderScreen({ text, bitmap }, layout, 4)[36], 65535);
 assert.equal(renderScreen({ text }, layout, 3)[35], 0);
 assert.equal(renderScreen({ text }, layout, 3)[36], 65535);
 console.log('Screen preview: firmware glyphs, origin, centering, scroll clipping and bitmap composition passed.');
@@ -46,10 +46,10 @@ console.log('Screen preview: firmware glyphs, origin, centering, scroll clipping
 const extraBitmap = { ...bitmap, data: [0x001f], position: { x: 31, y: 1 } };
 const secondOverlay = { ...bitmap, data: [0], position: { x: 4, y: 1 } };
 const scrolling = renderScreen({ text, bitmap, bitmaps: [extraBitmap] }, layout, 4);
-assert.equal(scrolling[36], 0xf800);
+assert.equal(scrolling[36], 65535);
 assert.equal(scrolling[37], 65535);
 assert.equal(scrolling[63], 0x001f);
-assert.equal(renderScreen({ text, bitmap, bitmaps: [extraBitmap, secondOverlay] }, layout, 4)[36], 0);
+assert.equal(renderScreen({ text, bitmap, bitmaps: [extraBitmap, secondOverlay] }, layout, 4)[36], 65535);
 
 const line = { hexColor: '#00FF00', position: { x: 31, y: 7, x2: 0, y2: 7 } };
 const linePixels = renderScreen({ bar: line }, layoutText({}));
@@ -104,6 +104,6 @@ const t1 = renderScreen({ bar: movingLine }, noText, null, 0, 0, 500);
 assert.notEqual(t0[231], t1[231]);
 assert.equal(t1[230], 0x07e0);
 const cover = { size: { width: 1, height: 1 }, position: { x: 7, y: 7 }, data: [0] };
-assert.equal(renderScreen({ bar: movingLine, bitmap: cover }, noText, null, 0, 0, 500)[231], 0);
-assert.equal(renderScreen({ bar: movingLine }, noText, 0, 0, 0, 500)[231], 0);
+assert.equal(renderScreen({ bar: movingLine, bitmap: cover }, noText, null, 0, 0, 500)[231], t1[231]);
+assert.equal(renderScreen({ bar: movingLine }, noText, 0, 0, 0, 500)[231], t1[231]);
 console.log('Line effects: direction, LED overrides, animated rainbow and composition passed.');
