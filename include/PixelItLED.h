@@ -3,7 +3,7 @@
 // FastLED 3.7.0 uses WAIT_TIME both for reset and its interrupt deadline.
 // Keep these coupled: a longer reset must NOT permit longer inter-pixel gaps.
 #if defined(ESP8266)
-constexpr int ledColorRefreshRetries = 1;
+constexpr int ledColorRefreshRetries = 3;
 
 #define FASTLED_ALLOW_INTERRUPTS 1
 #define INTERRUPT_THRESHOLD 260
@@ -30,8 +30,9 @@ protected:
         // Share the reset timer across regular frames and optional refreshes.
         wait.wait();
         int retries = ledColorRefresh ? ledColorRefreshRetries : FASTLED_INTERRUPT_RETRY_COUNT;
-        while (this->showRGBInternal(pixels) == 0 && retries--)
+        while (this->showRGBInternal(pixels) == 0 && retries > 0)
         {
+            --retries;
 #ifdef FASTLED_DEBUG_COUNT_FRAME_RETRIES
             ++_retry_cnt;
 #endif

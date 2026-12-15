@@ -20,6 +20,7 @@ public:
 
     // While composing a screen, later layers remove animated-bar ownership.
     void setBarCoverage(uint8_t *coverage) { barCoverage = coverage; }
+    void setTextClipLeft(int16_t x) { textClipLeft = x; }
 
     void drawPixel(int16_t x, int16_t y, uint16_t color) override
     {
@@ -30,6 +31,8 @@ public:
 
     void writePixel(int16_t x, int16_t y, uint16_t color) override
     {
+        if (x < textClipLeft)
+            return;
         if (glyphPalette)
         {
             if (x < 0 || y < 0 || x >= width() || y >= height())
@@ -41,6 +44,7 @@ public:
 
 private:
     uint8_t *barCoverage = nullptr;
+    int16_t textClipLeft = 0;
     const uint16_t *glyphPalette = nullptr;
     int8_t glyphXAxis = 0, glyphYAxis = 0;
     int16_t glyphOffset = 0;

@@ -104,11 +104,13 @@ int main(int argc,char **argv){
  assert(ReadCompactSocket(ws,output,6144,masked.size(),mask,used)==200&&serviced>0&&used<6144);
  // Regression: the .40 device rejected a 6x256 gallery animation before
  // compaction because its largest block was below the old 6145-byte malloc.
- assert(Esp8266SocketReceiveCapacity(7848,5440)==5376);
- assert(Esp8266SocketReceiveCapacity(7848,4336)==4272);
- assert(Esp8266SocketReceiveCapacity(56,5440)==120);
- assert(Esp8266SocketReceiveCapacity(7848,64)==0);
- assert(Esp8266SocketReceiveCapacity(7848,20000)==6144);
+ assert(Esp8266SocketReceiveCapacity(7848,5440,15000)==5376);
+ assert(Esp8266SocketReceiveCapacity(7848,4336,15000)==4272);
+ assert(Esp8266SocketReceiveCapacity(56,5440,15000)==120);
+ assert(Esp8266SocketReceiveCapacity(7848,64,15000)==0);
+ assert(Esp8266SocketReceiveCapacity(7848,20000,15000)==6144);
+ assert(Esp8266SocketReceiveCapacity(7848,9000,6000)==1904);
+ assert(Esp8266SocketReceiveCapacity(56,9000,4096)==0);
  std::string alert="{\"setScreen\":{\"bitmapAnimation\":{\"size\":{\"width\":32,\"height\":8},\"data\":[";
  for(unsigned frame=0;frame<6;++frame){
   if(frame)alert+=",";alert+="[";
@@ -116,7 +118,7 @@ int main(int argc,char **argv){
   alert+="]";
  }
  alert+="]}},\"forcedDuration\":0}";
- const size_t smaller=Esp8266SocketReceiveCapacity(alert.size(),4336);
+ const size_t smaller=Esp8266SocketReceiveCapacity(alert.size(),4336,15000);
  std::vector<uint8_t> limited(smaller+1,0xaa);
  WiFiClient fragmented(alert);size_t packed=0;tick=0;
  assert(ReadCompactSocket(fragmented,limited.data(),smaller,alert.size(),nullptr,packed)==200);

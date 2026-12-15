@@ -224,7 +224,7 @@ void PrintText(const String &text, const TextColors &colors, uint8_t phase = 0)
 
 namespace
 {
-constexpr uint32_t colorFrameIntervalMs = 60;
+constexpr uint32_t colorFrameIntervalMs = 40;
 
 struct MovingBar
 {
@@ -236,18 +236,28 @@ struct MovingBar
 // Match the Screen Designer's line limit. Additional lines keep their static colors.
 MovingBar movingBars[32];
 uint8_t barOwners[MATRIX_WIDTH * MATRIX_HEIGHT];
+uint16_t barPixels[MATRIX_WIDTH * MATRIX_HEIGHT];
+constexpr uint8_t staticBarOwner = 255;
 uint8_t movingBarCount;
 uint32_t barPhaseStart, barFrameLast;
 bool captureBarPixels;
+bool screenHasBars;
+bool restoreStationaryText;
+uint16_t scrollingBackground[MATRIX_WIDTH * MATRIX_HEIGHT];
+#if defined(ESP8266)
+bool colorTransferPending;
+uint32_t colorTransferAttempt;
+uint8_t colorRetryDelay = 11;
+#endif
 
 constexpr int32_t BarPoint(int32_t x, int32_t y, const ColorEffect &colors)
 {
     return x * colors.xAxis + y * colors.yAxis;
 }
 
-bool RedrawMovingBars(uint32_t now)
+bool RedrawMovingBars(uint32_t now, bool repaint = false)
 {
-    if (!movingBarCount || clockAktiv || scrollTextAktivLoop || now - barFrameLast < colorFrameIntervalMs)
+    if (!movingBarCount || clockAktiv || (!repaint && now - barFrameLast < colorFrameIntervalMs))
         return false;
 
     uint8_t phases[sizeof(movingBars) / sizeof(movingBars[0])];
@@ -263,7 +273,7 @@ bool RedrawMovingBars(uint32_t now)
         for (int x = 0; x < MATRIX_WIDTH; ++x)
         {
             const uint8_t owner = barOwners[y * MATRIX_WIDTH + x];
-            if (!owner)
+            if (!owner || owner == staticBarOwner)
                 continue;
             const MovingBar &bar = movingBars[owner - 1];
             matrix->drawPixel(x, y, PositionedColor(bar.colors, BarPoint(x, y, bar.colors) - bar.start,
@@ -280,7 +290,7 @@ const GFXfont *animatedTextFont;
 bool animatedTextVisible;
 uint8_t colorPhase;
 
-void DrawScrollingTextFrame(int x, bool fadeIn);
+void DrawScrollingTextFrame(int x, bool fadeIn, bool show = true);
 
 void UpdateTextColorPhase(uint32_t now)
 {
@@ -307,6 +317,7 @@ bool RedrawAnimatedText(uint32_t now)
 
 void DrawScreenBar(const JsonObject &options)
 {
+    screenHasBars = true;
     const auto position = options["position"];
     int32_t x = position["x"].as<int16_t>(), y = position["y"].as<int16_t>();
     int32_t x2 = position["x2"].as<int16_t>(), y2 = position["y2"].as<int16_t>();
@@ -339,9 +350,6 @@ void DrawScreenBar(const JsonObject &options)
     {
         if (!movingBarCount)
         {
-            memset(barOwners, 0, sizeof(barOwners));
-            matrix->setBarCoverage(barOwners);
-            captureBarPixels = true;
             barPhaseStart = barFrameLast = millis();
         }
         movingBars[movingBarCount++] = {colors, start, span};
@@ -381,11 +389,31 @@ void DrawScreenBar(const JsonObject &options)
         CRGB custom;
         const bool overridden = index < 64 && ParseTextHex(overrides[index].as<const char *>(), custom);
         const int32_t projection = BarPoint(px, py, colors) - start;
-        matrix->drawPixel(px, py, overridden ? matrix->Color(custom.r, custom.g, custom.b)
-                                             : PositionedColor(colors, projection, span, 0));
-        if (owner && !overridden)
-            barOwners[py * MATRIX_WIDTH + px] = owner;
+        const uint16_t color = overridden ? matrix->Color(custom.r, custom.g, custom.b)
+                                          : PositionedColor(colors, projection, span, 0);
+        matrix->drawPixel(px, py, color);
+        const int pixelIndex = py * MATRIX_WIDTH + px;
+        barPixels[pixelIndex] = color;
+        barOwners[pixelIndex] = owner && !overridden ? owner : staticBarOwner;
     }
+}
+
+void RestoreScreenBars()
+{
+    if (!screenHasBars)
+        return;
+    for (int y = 0; y < MATRIX_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MATRIX_WIDTH; ++x)
+        {
+            const int index = y * MATRIX_WIDTH + x;
+            if (barOwners[index] == staticBarOwner)
+                matrix->drawPixel(x, y, barPixels[index]);
+        }
+    }
+    RedrawMovingBars(millis(), true);
+    matrix->setBarCoverage(barOwners);
+    captureBarPixels = true;
 }
 
 void FinishScreenBars()
@@ -480,6 +508,15 @@ void DrawTextHelper(String text, int bigFont, bool centerText, bool scrollText, 
     matrix->setTextColor(matrix->Color(colorRed, colorGreen, colorBlue));
 
     const bool willScroll = scrollText || (autoScrollText && xTextWidth > xAvailableTextSpace);
+    if (options && screenHasBars && !willScroll && !colors.cycleMs)
+    {
+        restoreStationaryText = true;
+        animatedTextX = posX;
+        animatedTextY = posY;
+        animatedTextFont = font;
+        scrollTextString = text;
+        scrollColors = colors;
+    }
     if (colors.cycleMs && colors.boundsWidth && colors.boundsHeight)
     {
         animatedTextX = posX;
@@ -501,7 +538,18 @@ void DrawTextHelper(String text, int bigFont, bool centerText, bool scrollText, 
 
     if (willScroll)
     {
-
+        FinishScreenBars();
+        if (screenHasBars)
+        {
+            for (int y = 0; y < MATRIX_HEIGHT; ++y)
+            {
+                for (int x = 0; x < MATRIX_WIDTH; ++x)
+                {
+                    const CRGB &pixel = leds[matrix->XY(x, y)];
+                    scrollingBackground[y * MATRIX_WIDTH + x] = matrix->Color(pixel.r, pixel.g, pixel.b);
+                }
+            }
+        }
         matrix->setBrightness(currentMatrixBrightness);
 
         scrollTextString = text;
@@ -541,60 +589,108 @@ void DrawTextHelper(String text, int bigFont, bool centerText, bool scrollText, 
 
 void StopScreenColorAnimations()
 {
+#if defined(ESP8266)
+    colorTransferPending = false;
+#endif
     scrollColors.cycleMs = 0;
     animatedTextVisible = false;
     movingBarCount = 0;
+    screenHasBars = false;
+    restoreStationaryText = false;
+    memset(barOwners, 0, sizeof(barOwners));
     FinishScreenBars();
 }
 
 void ServiceScreenColorAnimations(uint32_t now)
 {
+#if defined(ESP8266)
+    if (colorTransferPending && now - colorTransferAttempt < colorRetryDelay)
+        return;
+    const uint32_t sentBefore = _frame_cnt;
+#endif
     const bool betweenIconFrames = animateBMPAktivLoop;
     if (betweenIconFrames)
     {
         // Leave time for two LED attempts (about 16 ms on 32x8) and rendering.
         // Icon frames keep priority and their normal LED retry budget.
-        constexpr unsigned long refreshBudgetMs = 25;
+        constexpr unsigned long refreshBudgetMs = 45;
         const unsigned long elapsed = now - animateBMPPrevMillis;
-        if (scrollTextAktivLoop || elapsed >= animateBMPDelay ||
-            animateBMPDelay - elapsed < refreshBudgetMs)
+        if (elapsed >= animateBMPDelay || animateBMPDelay - elapsed < refreshBudgetMs)
             return;
     }
 
-    const bool barsChanged = RedrawMovingBars(now);
     const bool textDue = scrollColors.cycleMs && now - colorFrameLast >= colorFrameIntervalMs;
-
-    if (textDue && scrollTextAktivLoop && animatedTextVisible)
+    const bool barDue = movingBarCount && now - barFrameLast >= colorFrameIntervalMs;
+#if defined(ESP8266)
+    const bool retryColor = colorTransferPending && (scrollColors.cycleMs || movingBarCount);
+#else
+    constexpr bool retryColor = false;
+#endif
+    if (scrollTextAktivLoop)
     {
-        // Repaint the current scrolling frame, without advancing the text.
-        DrawScrollingTextFrame(animatedTextX, false);
+        const bool scrollDue = now - scrollTextPrevMillis >= scrollTextDelay;
+        if (!scrollDue && !barDue && !textDue && !retryColor)
+            return;
+#if defined(ESP8266)
+        ledColorRefresh = true;
+#endif
+        if (scrollDue)
+        {
+            scrollTextPrevMillis = now;
+            ScrollText(false);
+        }
+        else
+        {
+            DrawScrollingTextFrame(animatedTextX, false);
+        }
+#if defined(ESP8266)
+        ledColorRefresh = false;
+        colorTransferPending = _frame_cnt == sentBefore;
+        colorTransferAttempt = millis();
+        colorRetryDelay = colorRetryDelay >= 19 ? 11 : colorRetryDelay + 2;
+#endif
         return;
     }
 
-    const bool textChanged = textDue && RedrawAnimatedText(now);
+    if (!barDue && !textDue && !retryColor)
+        return;
+
+    // Sample both phases for the same LED transfer, even if only one is due.
+    const bool barsChanged = RedrawMovingBars(now, true);
+    const bool textChanged = RedrawAnimatedText(now);
     if (barsChanged || textChanged)
     {
 #if defined(ESP8266)
-        ledColorRefresh = betweenIconFrames;
+        ledColorRefresh = true;
 #endif
         ShowScreenContentFrame();
 #if defined(ESP8266)
         ledColorRefresh = false;
+        colorTransferPending = _frame_cnt == sentBefore;
+        colorTransferAttempt = millis();
+        colorRetryDelay = colorRetryDelay >= 19 ? 11 : colorRetryDelay + 2;
 #endif
     }
 }
 
 namespace
 {
-void DrawScrollingTextFrame(int x, bool fadeIn)
+void DrawScrollingTextFrame(int x, bool fadeIn, bool show)
 {
     const int xOffset = MATRIX_WIDTH - scrollxAvailableTextSpace;
 
-    matrix->clear();
+    if (screenHasBars)
+        matrix->drawRGBBitmap(0, 0, scrollingBackground, MATRIX_WIDTH, MATRIX_HEIGHT);
+    else
+        matrix->clear();
+    DrawCachedBitmap();
+    RestoreScreenBars();
+    FinishScreenBars();
+    matrix->setTextClipLeft(xOffset);
+    animatedTextX = x;
     if (scrollColors.cycleMs)
     {
         animatedTextVisible = true;
-        animatedTextX = x;
         RedrawAnimatedText(millis());
     }
     else
@@ -603,27 +699,52 @@ void DrawScrollingTextFrame(int x, bool fadeIn)
         PrintText(scrollTextString, scrollColors);
     }
 
-    for (int i = 0; i < xOffset; i++)
-        matrix->drawLine(i, 0, i, MATRIX_HEIGHT, matrix->Color(0, 0, 0));
-
-    DrawCachedBitmap();
+    matrix->setTextClipLeft(0);
 
     if (fadeIn)
         FadeIn();
-    else
+    else if (show)
         ShowScreenContentFrame();
 }
 
 } // namespace
 
-void ScrollText(bool isFadeInRequired)
+void ScrollText(bool isFadeInRequired, bool show)
 {
     const int xOffset = MATRIX_WIDTH - scrollxAvailableTextSpace;
     if (scrollCurPos > ((scrollxTextWidth - xOffset) * -1))
-        DrawScrollingTextFrame(--scrollCurPos, isFadeInRequired);
+        DrawScrollingTextFrame(--scrollCurPos, isFadeInRequired, show);
     else
         scrollCurPos = MATRIX_WIDTH;
 }
+
+namespace
+{
+void ComposeIconOverlays(uint32_t now)
+{
+    if (!scrollTextAktivLoop)
+    {
+        if (restoreStationaryText)
+        {
+            matrix->setFont(animatedTextFont);
+            matrix->setCursor(animatedTextX, animatedTextY);
+            PrintText(scrollTextString, scrollColors);
+        }
+        else
+            RedrawAnimatedText(now);
+    }
+    else if (now - scrollTextPrevMillis >= scrollTextDelay)
+    {
+        scrollTextPrevMillis = now;
+        ScrollText(false, false);
+    }
+    else if ((movingBarCount && now - barFrameLast >= colorFrameIntervalMs) ||
+             (scrollColors.cycleMs && now - colorFrameLast >= colorFrameIntervalMs) || screenHasBars)
+    {
+        DrawScrollingTextFrame(animatedTextX, false, false);
+    }
+}
+} // namespace
 
 void AnimateBMP(bool isShowRequired)
 {
@@ -685,8 +806,6 @@ void AnimateBMP(bool isShowRequired)
     }
 
     const unsigned long frameMillis = millis();
-    if (isShowRequired)
-        RedrawMovingBars(frameMillis);
     ClearBMPArea();
     if (animationRenderedFrames > 0 && frameMillis - animationLastRenderedMillis > animationMaxFrameGap)
         animationMaxFrameGap = frameMillis - animationLastRenderedMillis;
@@ -696,6 +815,8 @@ void AnimateBMP(bool isShowRequired)
     matrix->drawRGBBitmap(bmpPosX, bmpPosY, animationBmpList.get() + animateBMPCounter * animationBmpPixels, bmpWidth, bmpHeight);
 
     memcpy(bmpArray.get(), animationBmpList.get() + animateBMPCounter * animationBmpPixels, animationBmpPixels * sizeof(uint16_t));
+    RestoreScreenBars();
+    FinishScreenBars();
 
     // Soll der Loop wieder zurücklaufen?
     if (animateBMPReverse)
@@ -709,8 +830,7 @@ void AnimateBMP(bool isShowRequired)
 
     if (isShowRequired)
     {
-        if (!scrollTextAktivLoop)
-            RedrawAnimatedText(frameMillis);
+        ComposeIconOverlays(frameMillis);
 #if defined(ESP8266)
         const uint32_t sentBefore = _frame_cnt;
 #endif
@@ -718,6 +838,8 @@ void AnimateBMP(bool isShowRequired)
 #if defined(ESP8266)
         if (_frame_cnt == sentBefore)
             animationFailedLedFrames++;
+        else
+            colorTransferPending = false;
 #endif
     }
 }

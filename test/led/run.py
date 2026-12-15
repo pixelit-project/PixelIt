@@ -102,11 +102,11 @@ int main() {
  remainingInterrupts=100;
  ledColorRefresh = true;
  controller.send();
- assert(_frame_cnt==0 && _retry_cnt==1);
- assert(highs==2*24 && waits.size()==2);
+ assert(_frame_cnt==0 && _retry_cnt==3);
+ assert(highs==4*24 && waits.size()==4);
  ledColorRefresh = false;
  controller.send();
- assert(_frame_cnt==0 && _retry_cnt==17);
+ assert(_frame_cnt==0 && _retry_cnt==19);
 #endif
 }
 '''

@@ -708,16 +708,9 @@ void ServiceDisplayFrames()
             AnimateBMP(true);
             RecordAnimationWork("LED", started);
         }
+        return;
     }
 
-    if (scrollTextAktivLoop && millis() - scrollTextPrevMillis >= scrollTextDelay)
-    {
-        scrollTextPrevMillis = millis();
-        ScrollText(false);
-    }
-    else
-    {
-        ServiceScreenColorAnimations(millis());
-    }
+    ServiceScreenColorAnimations(millis());
 }
 

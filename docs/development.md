@@ -259,6 +259,12 @@ contiguous free block on the target device.
 
 Pixel arrays are preprocessed in place so ArduinoJson does not retain a node
 for every pixel. Animation and snapshot storage are allocated lazily and reused.
+ESP8266 HTTP and WebSocket receive reservations budget for 4 KiB of free heap
+for network work. New animation storage also checks the remaining heap and
+contiguous block before allocation. Commands that cannot fit are rejected.
+The reserve is a pre-allocation check and does not guarantee that the WiFi
+stack can allocate during concurrent activity. Verify minimum heap and largest
+free block on a device with repeated uploads before release.
 
 The MQTT receive buffer grows before PubSubClient processes packets, then
 returns to 256 bytes on ESP8266. It is never resized while a packet is being
@@ -2299,11 +2305,15 @@ scrolling overrides as RGB565 with a presence mask in fixed storage. It uses
 the same glyph rendering and LED submission path. Directional glyph draws use
 a stack palette of at most 39 RGB565 entries on the 32×8 display and add no
 pixel buffer or per-frame heap allocation. Motion reuses the scrolling text
-storage and requests at most one extra color refresh every 60 ms. Stationary
-text and bars can refresh between bitmap frames when at least 25 ms remain
-before the next bitmap frame. The ESP8266 permits one retry for those optional
-refreshes and retains the normal retry budget for bitmap frames. Scrolling text
-takes the current phase on its scroll frame.
+storage and checks for color updates every 40 ms. Text and bars can refresh
+between bitmap frames when at least 45 ms remain
+before the next bitmap frame. The ESP8266 defers failed color transfers for
+11 to 19 ms and samples the current phase on the next attempt. Each color
+transfer permits up to three immediate retries. Bitmap frames retain their
+normal retry budget. A color refresh
+samples both color phases in one transfer and can repaint scrolling text at its
+current position. When a scroll step is due
+on a bitmap frame, one LED transfer presents both updates.
 A new screen or clock fallback stops the effect. Run `python3 test/animation/text_colors.py`
 for direction, clipping, scroll offset and override coverage. Check scroll frame intervals and ESP8266 free heap
 and largest block on a device with concurrent traffic before release.
@@ -2346,11 +2356,13 @@ the effect moves.
 
 The renderer visits at most 32 pixels per line and tracks only visible
 animated pixels, with a byte of ownership per matrix pixel and fixed
-descriptors for 32 effects. Later lines, bitmaps and text cover those pixels
-in the existing layer order. The 60 ms refresh limit shares LED submissions
-with text color motion and also applies between bitmap frames. Scrolling text
-retains its existing composition, which omits lines on scroll frames.
-There are no per-frame allocations or additional RGB buffers.
+descriptors for 32 effects. Later lines and text cover those pixels.
+Bars are restored above bitmap icons and below
+text on each icon frame. A fixed RGB565 buffer stores bar colors, using 512 bytes
+on the 32×8 matrix. With scrolling text, the renderer restores the
+background from a fixed 512-byte RGB565 buffer on the 32×8 matrix, paints the
+current bar phase, and draws the text and cached bitmap. There are no per-frame
+heap allocations.
 
 Run `python3 test/animation/text_colors.py` and the WebUI's
 `node tests/screen-preview.test.cjs`. Check physical ESP8266 frame timing,

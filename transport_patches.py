@@ -88,7 +88,7 @@ def patch_websocket(source, esp32=False):
     receiver = r'''
     if (header->opCode == WSop_text && header->fin) {
 #if defined(ESP8266)
-        const size_t capacity = Esp8266SocketReceiveCapacity(header->payloadLen, ESP.getMaxFreeBlockSize());
+        const size_t capacity = Esp8266SocketReceiveCapacity(header->payloadLen, ESP.getMaxFreeBlockSize(), ESP.getFreeHeap());
 #else
         const size_t capacity = header->payloadLen > 6080 ? 6144 : header->payloadLen + 64;
 #endif

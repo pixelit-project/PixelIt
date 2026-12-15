@@ -1,5 +1,6 @@
 #include "FirmwareState.h"
 #include "PixelItHttpBody.h"
+#include "PixelItTransport.h"
 
 #if defined(ESP8266) || defined(ESP32)
 void SampleHttpUploadMemory()
@@ -19,11 +20,12 @@ namespace
 struct BodySink
 {
     String &body;
+    size_t capacity;
     bool outOfMemory = false;
-    explicit BodySink(String &body) : body(body) {}
+    BodySink(String &body, size_t capacity) : body(body), capacity(capacity) {}
     bool put(char c)
     {
-        if (body.length() >= MAX_SCREEN_MESSAGE_SIZE || !body.concat(c))
+        if (body.length() >= capacity || !body.concat(c))
         {
             outOfMemory = true;
             return false;
@@ -46,11 +48,11 @@ int ReadScreenHttpBody(WiFiClient &client, uint32_t length, String &body, unsign
 #if defined(ESP32)
     const size_t capacity = length > SCREEN_RECEIVE_CAPACITY - 256 ? SCREEN_RECEIVE_CAPACITY : length + 256;
 #else
-    const size_t capacity = length > 6080 ? 6144 : length + 64;
+    const size_t capacity = Esp8266SocketReceiveCapacity(length, ESP.getMaxFreeBlockSize(), ESP.getFreeHeap());
 #endif
-    if (status == 200 && !body.reserve(capacity)) status = 503;
+    if (status == 200 && (!capacity || !body.reserve(capacity))) status = 503;
     SampleHttpUploadMemory();
-    BodySink sink(body);
+    BodySink sink(body, capacity);
     ScreenJsonCompactor<BodySink> compact(sink);
     uint32_t received = 0;
     const unsigned long started = millis();

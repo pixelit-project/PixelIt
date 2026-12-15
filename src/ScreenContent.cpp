@@ -433,6 +433,9 @@ void CreateFrames(JsonObject &json, int forceDuration)
             AnimateBMP(false);
         }
 
+        // Bars sit above bitmaps and below text.
+        RestoreScreenBars();
+
         // Ist ein Text übergeben worden?
         bool scrollTextAktiv = false;
         if (json.containsKey("text"))

@@ -2,6 +2,11 @@
 
 ### Unreleased
 
+-   Smooth out text and bar gradients while icons and text animate.
+-   Draw bars above bitmap icons.
+-   Match JSON Designer previews to the new bar layer order.
+-   Preserve ESP8266 network heap when receiving large animation commands.
+
 ### 3.2.2 (2026-12-11)
 
 -   (o0shojo0o) Refresh animated gradients between icon frames when timing allows.

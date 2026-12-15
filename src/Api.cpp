@@ -2,6 +2,7 @@
 #include "Tools.h"
 #include "Webinterface.h"
 #include "PixelItHttpBody.h"
+#include "PixelItTransport.h"
 #include <new>
 
 namespace
@@ -66,6 +67,12 @@ bool PrepareBitmapAnimation(JsonObject &screen)
         return false;
     if (screen.containsKey("bitmapAnimation") && !animationBmpList)
     {
+#if defined(ESP8266)
+        const size_t bytes = MAX_ANIMATION_PIXELS * sizeof(uint16_t);
+        if (ESP.getFreeHeap() < bytes + esp8266NetworkHeapReserve ||
+            ESP.getMaxFreeBlockSize() < bytes + 64)
+            return false;
+#endif
         // Allocate while the incoming packet occupies the large heap block.
         // Keeping pixel storage in the remaining heap avoids splitting the
         // contiguous block needed by subsequent HTTP/MQTT/WebSocket packets.
@@ -581,7 +588,7 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length)
                 webSocket.sendTXT(num, "{\"response\":\"Invalid or oversized animation data\"}");
                 return;
             }
-            DynamicJsonBuffer jsonBuffer;
+            ScreenJsonBuffer jsonBuffer;
             JsonObject &json = jsonBuffer.parseObject(payload);
             int forcedDuration = 0;
 

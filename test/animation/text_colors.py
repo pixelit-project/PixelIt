@@ -10,6 +10,8 @@ renderer = source[source.index("namespace\n{"):source.index("} // namespace") + 
 bar_state = source[source.index("constexpr uint32_t colorFrameIntervalMs"):source.index("uint32_t colorPhaseStart")]
 bar_renderer = source[source.index("void DrawScreenBar"):source.index("void DrawTextHelper")]
 color_service = source[source.index("void ServiceScreenColorAnimations"):source.index("\nnamespace", source.index("void ServiceScreenColorAnimations"))]
+icon_overlays = source[source.index("void ComposeIconOverlays"):source.index("void AnimateBMP")]
+icon_overlays = icon_overlays[:icon_overlays.index("} // namespace")]
 matrix_header = (root / "include/TextGradientMatrix.h").read_text()
 matrix_class = matrix_header[matrix_header.index("class TextGradientMatrix"):]
 json_include = next((root / ".pio/libdeps").glob("*/ArduinoJson/src"))
@@ -55,6 +57,8 @@ struct FastLED_NeoMatrix {
         return ((r & 0xf8) << 8) | ((g & 0xfc) << 3) | (b >> 3);
     }
     void setTextColor(uint16_t value) { color = value; }
+    void setFont(const void *) {}
+    void setCursor(int x, int y) { cursorX = x; cursorY = y; }
     void write(uint8_t value) {
         written += value;
         if (value == '?') {
@@ -84,18 +88,40 @@ matrix_instance = "TextGradientMatrix display; TextGradientMatrix *matrix = &dis
 bar_stubs = r"""
 bool scrollTextAktivLoop = false, clockAktiv = false;
 bool animateBMPAktivLoop = false, ledColorRefresh = false;
+uint32_t _frame_cnt = 0;
+bool failColorTransfer = false;
 bool animatedTextVisible = false;
 unsigned long animateBMPDelay = 300, animateBMPPrevMillis = 1500;
 unsigned colorFrames = 0;
 uint32_t colorFrameLast = 0;
-bool RedrawAnimatedText(uint32_t) { return false; }
-void DrawScrollingTextFrame(int, bool) {}
-int animatedTextX = 0;
-void ShowScreenContentFrame() {
-    assert(ledColorRefresh == animateBMPAktivLoop);
-    ++colorFrames;
+bool RedrawAnimatedText(uint32_t now) {
+    if (!scrollColors.cycleMs) return false;
+    colorFrameLast = now;
+    return true;
 }
-uint32_t millis() { return 1000; }
+int animatedTextX = 0;
+int animatedTextY = 0;
+const void *animatedTextFont = nullptr;
+String scrollTextString;
+unsigned long scrollTextDelay = 100, scrollTextPrevMillis = 1750;
+unsigned scrollSteps = 0;
+unsigned overlays = 0;
+void ShowScreenContentFrame() {
+    assert(ledColorRefresh);
+    ++colorFrames;
+    if (!failColorTransfer) ++_frame_cnt;
+}
+void DrawScrollingTextFrame(int x, bool, bool show = true) {
+    assert(x == animatedTextX);
+    if (show) ShowScreenContentFrame();
+    else ++overlays;
+}
+void ScrollText(bool, bool show = true) {
+    ++scrollSteps;
+    if (show) ShowScreenContentFrame();
+}
+uint32_t testMillis = 1000;
+uint32_t millis() { return testMillis; }
 void HEXtoRGB(String hex, uint8_t &r, uint8_t &g, uint8_t &b) {
     const auto rgb = strtoul(hex.c_str() + 1, nullptr, 16);
     r = rgb >> 16;
@@ -219,6 +245,9 @@ int main() {
         "position":{"x":3,"y":3,"x2":0,"y2":3}
     })");
     DrawScreenBar(reverse);
+    display.drawPixel(3, 3, 0xffff);  // An icon covers a static bar.
+    RestoreScreenBars();
+    FinishScreenBars();
     assert(display.pixels[3][3] == 0xf800);
     assert(display.pixels[3][2] == 0x07e0);
     assert(display.pixels[3][0] == 0x001f);
@@ -228,11 +257,15 @@ int main() {
         "position":{"x":0,"y":0,"x2":7,"y2":0}
     })");
     DrawScreenBar(moving);
+    // Bitmap pixels may cover the bar before the overlay is restored.
+    display.drawPixel(3, 0, 0xffff);
+    RestoreScreenBars();
+    assert(display.pixels[0][3] != 0xffff);
     display.writePixel(1, 0, 0xffff);  // A glyph covers the bar.
     display.drawPixel(2, 0, 0);        // An opaque black bitmap pixel covers it too.
     FinishScreenBars();
     const auto initial = display.pixels[0][3];
-    assert(!RedrawMovingBars(1059));
+    assert(!RedrawMovingBars(1039));
     assert(RedrawMovingBars(1500));
     assert(display.pixels[0][0] == 0x07e0);
     assert(display.pixels[0][1] == 0xffff);
@@ -242,18 +275,48 @@ int main() {
     assert(!RedrawMovingBars(2000));
     clockAktiv = false;
     animateBMPAktivLoop = true;
-    ServiceScreenColorAnimations(1559);
+    ServiceScreenColorAnimations(1539);
     assert(colorFrames == 0);
-    ServiceScreenColorAnimations(1560);
+    ServiceScreenColorAnimations(1540);
     assert(colorFrames == 1 && !ledColorRefresh);
     ServiceScreenColorAnimations(1776);
     ServiceScreenColorAnimations(1800);
     assert(colorFrames == 1 && animateBMPPrevMillis == 1500);
-    ServiceScreenColorAnimations(1775);
+    ServiceScreenColorAnimations(1755);
     assert(colorFrames == 2);
-    animateBMPAktivLoop = false;
     scrollTextAktivLoop = true;
-    assert(!RedrawMovingBars(2000));
+    animateBMPPrevMillis = 1800;
+    ServiceScreenColorAnimations(1820);
+    assert(colorFrames == 3 && scrollSteps == 0 && scrollTextPrevMillis == 1750);
+    ServiceScreenColorAnimations(1850);
+    assert(colorFrames == 4 && scrollSteps == 1 && scrollTextPrevMillis == 1850);
+    ServiceScreenColorAnimations(2090);
+    assert(colorFrames == 4 && scrollSteps == 1 && !ledColorRefresh);
+    ComposeIconOverlays(2100);
+    assert(colorFrames == 4 && scrollSteps == 2 && scrollTextPrevMillis == 2100);
+    ComposeIconOverlays(2110);
+    assert(overlays == 1 && scrollSteps == 2 && colorFrames == 4);
+    animateBMPAktivLoop = false;
+    scrollTextAktivLoop = false;
+    scrollColors.cycleMs = 800;
+    colorFrameLast = 2195;
+    barFrameLast = 2180;
+    ServiceScreenColorAnimations(2220);
+    assert(colorFrames == 5 && barFrameLast == 2220 && colorFrameLast == 2220);
+    ServiceScreenColorAnimations(2235);
+    assert(colorFrames == 5);
+    failColorTransfer = true;
+    testMillis = 2260;
+    ServiceScreenColorAnimations(2260);
+    assert(colorFrames == 6);
+    ServiceScreenColorAnimations(2270);
+    assert(colorFrames == 6);
+    failColorTransfer = false;
+    testMillis = 2280;
+    ServiceScreenColorAnimations(2280);
+    assert(colorFrames == 7);
+    ServiceScreenColorAnimations(2290);
+    assert(colorFrames == 7);
 
     auto &clipped = bars.parseObject(R"({
         "hexColor":"#ff0000","pixelColors":[null,null,"#0000ff"],
@@ -271,7 +334,8 @@ int main() {
 with tempfile.TemporaryDirectory() as temp:
     cpp = Path(temp) / "text_colors.cpp"
     binary = Path(temp) / "text_colors"
-    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state + bar_renderer + color_service + checks)
+    cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state
+                   + bar_renderer + color_service + icon_overlays + checks)
     subprocess.run([shutil.which("clang++") or "c++", "-std=c++17", "-DESP8266", "-I", str(json_include),
                     str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
