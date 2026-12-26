@@ -10,6 +10,7 @@ renderer = source[source.index("namespace\n{"):source.index("} // namespace") + 
 bar_state = source[source.index("constexpr uint32_t colorFrameIntervalMs"):source.index("uint32_t colorPhaseStart")]
 bar_renderer = source[source.index("void DrawScreenBar"):source.index("void DrawTextHelper")]
 color_service = source[source.index("void ServiceScreenColorAnimations"):source.index("\nnamespace", source.index("void ServiceScreenColorAnimations"))]
+scroll_step = source[source.index("void ScrollText("):source.index("\nnamespace", source.index("void ScrollText("))]
 icon_overlays = source[source.index("void ComposeIconOverlays"):source.index("void AnimateBMP")]
 icon_overlays = icon_overlays[:icon_overlays.index("} // namespace")]
 matrix_header = (root / "include/TextGradientMatrix.h").read_text()
@@ -104,7 +105,7 @@ int animatedTextY = 0;
 const void *animatedTextFont = nullptr;
 String scrollTextString;
 unsigned long scrollTextDelay = 100, scrollTextPrevMillis = 1750;
-unsigned scrollSteps = 0;
+int scrollCurPos = 32, scrollxAvailableTextSpace = 24, scrollxTextWidth = 64;
 unsigned overlays = 0;
 void ShowScreenContentFrame() {
     assert(ledColorRefresh);
@@ -112,14 +113,11 @@ void ShowScreenContentFrame() {
     if (!failColorTransfer) ++_frame_cnt;
 }
 void DrawScrollingTextFrame(int x, bool, bool show = true) {
-    assert(x == animatedTextX);
+    animatedTextX = x;
     if (show) ShowScreenContentFrame();
     else ++overlays;
 }
-void ScrollText(bool, bool show = true) {
-    ++scrollSteps;
-    if (show) ShowScreenContentFrame();
-}
+void ScrollText(bool, bool show = true);
 uint32_t testMillis = 1000;
 uint32_t millis() { return testMillis; }
 void HEXtoRGB(String hex, uint8_t &r, uint8_t &g, uint8_t &b) {
@@ -279,23 +277,23 @@ int main() {
     assert(colorFrames == 0);
     ServiceScreenColorAnimations(1540);
     assert(colorFrames == 1 && !ledColorRefresh);
-    ServiceScreenColorAnimations(1776);
+    ServiceScreenColorAnimations(1786);
     ServiceScreenColorAnimations(1800);
     assert(colorFrames == 1 && animateBMPPrevMillis == 1500);
-    ServiceScreenColorAnimations(1755);
+    ServiceScreenColorAnimations(1785);
     assert(colorFrames == 2);
     scrollTextAktivLoop = true;
     animateBMPPrevMillis = 1800;
     ServiceScreenColorAnimations(1820);
-    assert(colorFrames == 3 && scrollSteps == 0 && scrollTextPrevMillis == 1750);
+    assert(colorFrames == 3 && scrollCurPos == 32 && scrollTextPrevMillis == 1750);
     ServiceScreenColorAnimations(1850);
-    assert(colorFrames == 4 && scrollSteps == 1 && scrollTextPrevMillis == 1850);
+    assert(colorFrames == 4 && scrollCurPos == 31 && scrollTextPrevMillis == 1850);
     ServiceScreenColorAnimations(2090);
-    assert(colorFrames == 4 && scrollSteps == 1 && !ledColorRefresh);
+    assert(colorFrames == 4 && scrollCurPos == 31 && !ledColorRefresh);
     ComposeIconOverlays(2100);
-    assert(colorFrames == 4 && scrollSteps == 2 && scrollTextPrevMillis == 2100);
+    assert(colorFrames == 4 && scrollCurPos == 30 && scrollTextPrevMillis == 2100);
     ComposeIconOverlays(2110);
-    assert(overlays == 1 && scrollSteps == 2 && colorFrames == 4);
+    assert(overlays == 2 && scrollCurPos == 30 && colorFrames == 4);
     animateBMPAktivLoop = false;
     scrollTextAktivLoop = false;
     scrollColors.cycleMs = 800;
@@ -326,6 +324,13 @@ int main() {
     assert(display.pixels[7][0] == 0x001f);
     assert(display.pixels[7][31] == 0xf800);
 
+    scrollTextAktivLoop = true;
+    scrollCurPos = -55;
+    ServiceScreenColorAnimations(2400);
+    assert(animatedTextX == -56);
+    ServiceScreenColorAnimations(2500);
+    assert(animatedTextX == 31 && colorFrames == 9);
+
     PrintText("solid", TextColors{});
     assert(display.prints == 1);
 }
@@ -335,7 +340,7 @@ with tempfile.TemporaryDirectory() as temp:
     cpp = Path(temp) / "text_colors.cpp"
     binary = Path(temp) / "text_colors"
     cpp.write_text(stubs + matrix_class + matrix_instance + renderer + bar_stubs + bar_state
-                   + bar_renderer + color_service + icon_overlays + checks)
+                   + bar_renderer + scroll_step + color_service + icon_overlays + checks)
     subprocess.run([shutil.which("clang++") or "c++", "-std=c++17", "-DESP8266", "-I", str(json_include),
                     str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

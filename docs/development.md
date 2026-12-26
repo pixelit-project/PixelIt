@@ -2306,14 +2306,17 @@ the same glyph rendering and LED submission path. Directional glyph draws use
 a stack palette of at most 39 RGB565 entries on the 32×8 display and add no
 pixel buffer or per-frame heap allocation. Motion reuses the scrolling text
 storage and checks for color updates every 40 ms. Text and bars can refresh
-between bitmap frames when at least 45 ms remain
-before the next bitmap frame. The ESP8266 defers failed color transfers for
+between bitmap frames when at least 15 ms remain
+before the next bitmap frame. This budget allows for rendering and a typical
+32×8 LED transfer. Longer retries can still delay a bitmap frame. The ESP8266 defers failed color transfers for
 11 to 19 ms and samples the current phase on the next attempt. Each color
 transfer permits up to three immediate retries. Bitmap frames retain their
 normal retry budget. A color refresh
 samples both color phases in one transfer and can repaint scrolling text at its
 current position. When a scroll step is due
-on a bitmap frame, one LED transfer presents both updates.
+on a bitmap frame, one LED transfer presents both updates. At wraparound,
+the next step draws the text at the right edge immediately, without an extra
+idle interval.
 A new screen or clock fallback stops the effect. Run `python3 test/animation/text_colors.py`
 for direction, clipping, scroll offset and override coverage. Check scroll frame intervals and ESP8266 free heap
 and largest block on a device with concurrent traffic before release.

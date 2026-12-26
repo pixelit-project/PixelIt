@@ -611,9 +611,9 @@ void ServiceScreenColorAnimations(uint32_t now)
     const bool betweenIconFrames = animateBMPAktivLoop;
     if (betweenIconFrames)
     {
-        // Leave time for two LED attempts (about 16 ms on 32x8) and rendering.
-        // Icon frames keep priority and their normal LED retry budget.
-        constexpr unsigned long refreshBudgetMs = 45;
+        // Allow one full 32x8 transfer plus rendering and short retry attempts.
+        // Longer retries can still delay the icon, so keep its normal retry budget.
+        constexpr unsigned long refreshBudgetMs = 15;
         const unsigned long elapsed = now - animateBMPPrevMillis;
         if (elapsed >= animateBMPDelay || animateBMPDelay - elapsed < refreshBudgetMs)
             return;
@@ -712,10 +712,9 @@ void DrawScrollingTextFrame(int x, bool fadeIn, bool show)
 void ScrollText(bool isFadeInRequired, bool show)
 {
     const int xOffset = MATRIX_WIDTH - scrollxAvailableTextSpace;
-    if (scrollCurPos > ((scrollxTextWidth - xOffset) * -1))
-        DrawScrollingTextFrame(--scrollCurPos, isFadeInRequired, show);
-    else
+    if (scrollCurPos <= xOffset - scrollxTextWidth)
         scrollCurPos = MATRIX_WIDTH;
+    DrawScrollingTextFrame(--scrollCurPos, isFadeInRequired, show);
 }
 
 namespace

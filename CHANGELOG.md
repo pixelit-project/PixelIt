@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+-   Reduce pauses in scrolling text and animated bars during icon changes and at text wraparound.
+
 ### 3.2.3 (2026-12-15)
 
 -   Smooth out text and bar gradients while icons and text animate.
